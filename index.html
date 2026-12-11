@@ -2116,6 +2116,35 @@
       "Photo Editing": { Intermediate:{min:400,max:900}, Advanced:{min:1000,max:2100} }
     };
     const bookingPriceStep = 100;
+    const bookingWorkDays = {
+      "Graphic Design": { Intermediate:3, Advanced:5 },
+      "Video Editing": { Intermediate:3, Advanced:7 },
+      "Photo Editing": { Intermediate:3, Advanced:5 },
+      "Web Design and Development": { Intermediate:7, Advanced:14 },
+      "CAD and 3d Modelling": { Intermediate:7, Advanced:14 }
+    };
+    function bookingMaxWorkDays(skill, level) {
+      return bookingWorkDays[normalizeMarketplaceSkill(skill)]?.[level] || null;
+    }
+    function addWorkDays(startDate, workDays) {
+      const date=new Date(`${startDate}T00:00:00Z`);
+      if(Number.isNaN(date.getTime())) return startDate;
+      let added=0;
+      while(added<workDays) {
+        date.setUTCDate(date.getUTCDate()+1);
+        const day=date.getUTCDay();
+        if(day!==0&&day!==6) added+=1;
+      }
+      return date.toISOString().slice(0,10);
+    }
+    function bookingDeadlineLimit(date, skill, level) {
+      const workDays=bookingMaxWorkDays(skill,level);
+      return workDays?{workDays,max:addWorkDays(date,workDays)}:null;
+    }
+    function bookingDeadlineHint(skill, level) {
+      const workDays=bookingMaxWorkDays(skill,level);
+      return workDays?`Up to ${workDays} working day${workDays>1?"s":""} (Mon–Fri) for ${skill} · ${level}.`:"The latest deadline depends on the skill and the freelancer's level.";
+    }
     function bookingPriceRange(skill, level) {
       return bookingPriceTable[normalizeMarketplaceSkill(skill)]?.[level] || null;
     }
@@ -3049,8 +3078,9 @@
       });
       if(clientBookingFreelancerId&&!slots.some(({profile,booking})=>profile?.id===clientBookingFreelancerId&&!booking)) clientBookingFreelancerId="";
       const options=slots.filter(({profile})=>profile&&profile.status==="Active").map(({profile,booking})=>`<option value="${escapeHTML(profile.id)}" data-level="${escapeHTML(profile.level)}" ${booking?"disabled":""} ${!booking&&profile.id===clientBookingFreelancerId?"selected":""}>${escapeHTML(profile.name)} · ${escapeHTML(profile.level)} · ${booking?"Booked":"Available"}</option>`).join("");
+      const deadlineLimit=clientBookingFreelancerId?bookingDeadlineLimit(date,skill,getRosterProfile(clientBookingFreelancerId)?.level):null;
       const hasAvailableSlot=slots.some(({profile,booking})=>profile?.status==="Active"&&!booking);
-      return `${workspaceHeading("Request a freelancer","Choose a service, day, and available freelancer, then share your project brief.")}${prototypeDataNotice()}<article class="workspace-card"><form class="workspace-form" data-client-booking-form><div class="field"><label for="client-booking-name">Your name</label><input id="client-booking-name" name="clientName" value="${escapeHTML(marketplaceClient.name)}" maxlength="80" required></div><div class="field"><label for="client-booking-business">Business / organization</label><input id="client-booking-business" name="business" value="${escapeHTML(marketplaceClient.business)}" maxlength="100" required></div><div class="field"><label for="client-booking-skill">Digital skill</label><select id="client-booking-skill" name="skill">${platformSkills.map((item)=>`<option ${item===skill?"selected":""}>${escapeHTML(item)}</option>`).join("")}</select></div><div class="field"><label for="client-booking-date">Booking date</label><input id="client-booking-date" type="date" name="date" min="${dateAfterDays(0)}" value="${escapeHTML(date)}" required></div><div class="field wide"><span class="workspace-muted">Daily rotation · Team ${defaultTeamForDate(date)===0?"A":"B"} · Only one Advanced and one Intermediate slot per skill</span></div><div class="field"><label for="client-booking-freelancer">Available freelancer</label><select id="client-booking-freelancer" name="freelancerId" required><option value="" ${clientBookingFreelancerId?"":"selected"}>Choose an available freelancer</option>${options||'<option disabled>No active freelancers are scheduled</option>'}</select>${hasAvailableSlot?"":'<small class="workspace-muted">No slots remain for this skill on that date. Choose another date or service.</small>'}</div><div class="field"><label for="client-booking-budget">Project budget (PHP)</label><select id="client-booking-budget" name="budget" required ${clientBookingFreelancerId?"":"disabled"}>${bookingBudgetOptions(skill,getRosterProfile(clientBookingFreelancerId)?.level)}</select><small class="workspace-muted" id="client-booking-budget-hint">${clientBookingFreelancerId?`${escapeHTML(skill)} · ${escapeHTML(getRosterProfile(clientBookingFreelancerId)?.level||"")} rate`:"Prices depend on the skill and the freelancer's level."}</small></div><div class="field"><label for="client-booking-deadline">Preferred deadline</label><input id="client-booking-deadline" name="deadline" type="date" min="${escapeHTML(date)}" value="${escapeHTML(dateAfterDays(clientDateOffset(date)+7))}" required></div><div class="field"><label for="client-booking-title">Project title</label><input id="client-booking-title" name="title" maxlength="100" required></div><div class="field wide"><label for="client-booking-description">Project brief</label><textarea id="client-booking-description" name="description" maxlength="1200" required placeholder="Describe the work and expected deliverables."></textarea></div><div class="field wide"><label for="client-booking-requirements">Requirements</label><textarea id="client-booking-requirements" name="requirements" maxlength="800" required placeholder="Dimensions, formats, references, or other requirements."></textarea></div><div class="field wide"><p class="workspace-muted">Prototype requests are stored in Supabase and visible to anyone switching to the assigned freelancer account. Do not include private or confidential details. The freelancer must accept before work begins; no payment is processed.</p><button class="button" type="submit">Send request</button></div></form></article>`;
+      return `${workspaceHeading("Request a freelancer","Choose a service, day, and available freelancer, then share your project brief.")}${prototypeDataNotice()}<article class="workspace-card"><form class="workspace-form" data-client-booking-form><div class="field"><label for="client-booking-name">Your name</label><input id="client-booking-name" name="clientName" value="${escapeHTML(marketplaceClient.name)}" maxlength="80" required></div><div class="field"><label for="client-booking-business">Business / organization</label><input id="client-booking-business" name="business" value="${escapeHTML(marketplaceClient.business)}" maxlength="100" required></div><div class="field"><label for="client-booking-skill">Digital skill</label><select id="client-booking-skill" name="skill">${platformSkills.map((item)=>`<option ${item===skill?"selected":""}>${escapeHTML(item)}</option>`).join("")}</select></div><div class="field"><label for="client-booking-date">Booking date</label><input id="client-booking-date" type="date" name="date" min="${dateAfterDays(0)}" value="${escapeHTML(date)}" required></div><div class="field wide"><span class="workspace-muted">Daily rotation · Team ${defaultTeamForDate(date)===0?"A":"B"} · Only one Advanced and one Intermediate slot per skill</span></div><div class="field"><label for="client-booking-freelancer">Available freelancer</label><select id="client-booking-freelancer" name="freelancerId" required><option value="" ${clientBookingFreelancerId?"":"selected"}>Choose an available freelancer</option>${options||'<option disabled>No active freelancers are scheduled</option>'}</select>${hasAvailableSlot?"":'<small class="workspace-muted">No slots remain for this skill on that date. Choose another date or service.</small>'}</div><div class="field"><label for="client-booking-budget">Project budget (PHP)</label><select id="client-booking-budget" name="budget" required ${clientBookingFreelancerId?"":"disabled"}>${bookingBudgetOptions(skill,getRosterProfile(clientBookingFreelancerId)?.level)}</select><small class="workspace-muted" id="client-booking-budget-hint">${clientBookingFreelancerId?`${escapeHTML(skill)} · ${escapeHTML(getRosterProfile(clientBookingFreelancerId)?.level||"")} rate`:"Prices depend on the skill and the freelancer's level."}</small></div><div class="field"><label for="client-booking-deadline">Preferred deadline</label><input id="client-booking-deadline" name="deadline" type="date" min="${escapeHTML(date)}" ${deadlineLimit?`max="${escapeHTML(deadlineLimit.max)}" value="${escapeHTML(deadlineLimit.max)}"`:"disabled"} required><small class="workspace-muted" id="client-booking-deadline-hint">${escapeHTML(bookingDeadlineHint(skill,getRosterProfile(clientBookingFreelancerId)?.level))}</small></div><div class="field"><label for="client-booking-title">Project title</label><input id="client-booking-title" name="title" maxlength="100" required></div><div class="field wide"><label for="client-booking-description">Project brief</label><textarea id="client-booking-description" name="description" maxlength="1200" required placeholder="Describe the work and expected deliverables."></textarea></div><div class="field wide"><label for="client-booking-requirements">Requirements</label><textarea id="client-booking-requirements" name="requirements" maxlength="800" required placeholder="Dimensions, formats, references, or other requirements."></textarea></div><div class="field wide"><p class="workspace-muted">Prototype requests are stored in Supabase and visible to anyone switching to the assigned freelancer account. Do not include private or confidential details. The freelancer must accept before work begins; no payment is processed.</p><button class="button" type="submit">Send request</button></div></form></article>`;
     }
     function renderClientOverview() {
       const bookings=marketplaceState.bookings.filter((booking)=>booking.clientId===marketplaceClient.id&&booking.status!=="Cancelled");
@@ -3399,6 +3429,8 @@
         const budget=Number(data.get("budget"));
         if(date<dateAfterDays(0)||String(data.get("deadline"))<date||!platformSkills.includes(skill)||!currentProfile||!profile||profile.id!==currentProfile.id||currentProfile.status!=="Active") {showFreelancerToast("Choose a valid date, deadline on or after the booking date, skill, and available freelancer.",true);renderClientPage();return;}
         if(marketplaceSlotBooking(date,skill,profileId)) {showFreelancerToast("That slot was just booked. Select another date or freelancer.",true);renderClientPage();return;}
+        const deadlineLimit=bookingDeadlineLimit(date,skill,currentProfile.level);
+        if(!deadlineLimit||String(data.get("deadline"))>deadlineLimit.max) {showFreelancerToast(deadlineLimit?`Choose a deadline on or before ${deadlineLimit.max} (up to ${deadlineLimit.workDays} working days).`:"No working-day limit is set for this skill and level.",true);return;}
         const range=bookingPriceRange(skill,currentProfile.level);
         if(!range||!Number.isInteger(budget)||budget<range.min||budget>range.max||!title||!description||!requirements) {showFreelancerToast(range?`Enter all required details and choose a budget from ${money(range.min)} to ${money(range.max)}.`:"No price range is set for this skill and level.",true);return;}
         const clientName=String(data.get("clientName")).trim();
@@ -3480,6 +3512,16 @@
           budget.disabled=!profile;
           const hint=document.getElementById("client-booking-budget-hint");
           if(hint) hint.textContent=profile?`${skill} · ${profile.level} rate`:"Prices depend on the skill and the freelancer's level.";
+          const deadline=document.getElementById("client-booking-deadline");
+          const bookingDate=document.getElementById("client-booking-date")?.value||"";
+          const limit=profile?bookingDeadlineLimit(bookingDate,skill,profile.level):null;
+          if(deadline) {
+            deadline.disabled=!limit;
+            if(limit) {deadline.max=limit.max;if(!deadline.value||deadline.value>limit.max||deadline.value<bookingDate) deadline.value=limit.max;}
+            else deadline.removeAttribute("max");
+          }
+          const deadlineHint=document.getElementById("client-booking-deadline-hint");
+          if(deadlineHint) deadlineHint.textContent=bookingDeadlineHint(skill,profile?.level);
         }
       }
     });
