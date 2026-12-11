@@ -471,6 +471,12 @@
     .rush-fee-panel small { display:block; }
     .rush-total { display:block; margin-top:.35rem; color:#21432d; font-weight:750; }
     .rush-badge { display:inline-block; margin-left:.35rem; padding:.1rem .45rem; border-radius:999px; background:#fbe9c8; color:#8a5a12; font-size:.68em; font-weight:750; vertical-align:middle; }
+    .reference-files { margin:.6rem 0; }
+    .reference-files h4 { margin:0 0 .3rem; font-size:.72rem; color:#46564b; }
+    .reference-file-list { display:grid; gap:.35rem; margin:0; padding:0; list-style:none; }
+    .reference-file-list li { display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.45rem .6rem; border:1px solid #dce4dd; border-radius:8px; background:#fff; font-size:.72rem; }
+    .reference-file-list li span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .reference-file-list small { color:#64736a; }
     .order-rating { margin:.9rem 0 0; padding:.85rem; border:1px solid #e6dcc6; border-radius:9px; background:#fffaf0; }
     .order-rating h3 { margin:0 0 .2rem; color:#21432d; font-size:.85rem; }
     .order-rating p { margin:.2rem 0; font-size:.72rem; }
@@ -733,7 +739,15 @@
             <div class="field"><label for="client-login-username">Username or email</label><input id="client-login-username" name="username" autocomplete="username" required></div>
             <div class="field"><label for="client-login-password">Password</label><input id="client-login-password" name="password" type="password" autocomplete="current-password" required></div>
             <button class="button" type="submit">Log in</button>
+            <p><button class="auth-link" type="button" data-auth-mode="forgot">Forgot password?</button></p>
             <p>New to SugboSkills? <button class="auth-link" type="button" data-auth-mode="signup">Create an account</button></p>
+          </form>
+          <form id="client-forgot-form" data-auth-form="client-forgot" hidden>
+            <h2>Reset your password</h2>
+            <p class="intro">Enter the email address on your client account. We'll send you a link to choose a new password.</p>
+            <div class="field"><label for="client-forgot-email">Email</label><input id="client-forgot-email" name="email" type="email" autocomplete="email" maxlength="254" required></div>
+            <button class="button" type="submit">Send reset link</button>
+            <p>Remembered it? <button class="auth-link" type="button" data-auth-mode="login">Back to log in</button></p>
           </form>
           <form id="client-signup-form" data-auth-form="client-signup" hidden>
             <h2>Create a client account</h2>
@@ -759,7 +773,13 @@
             <div class="field"><label for="freelancer-login-username">Username</label><input id="freelancer-login-username" name="username" type="text" autocomplete="username" required></div>
             <div class="field"><label for="freelancer-login-password">Password</label><input id="freelancer-login-password" name="password" type="password" autocomplete="current-password" required></div>
             <button class="button" type="submit">Log in</button>
+            <p><button class="auth-link" type="button" data-freelancer-forgot aria-expanded="false" aria-controls="freelancer-forgot-help">Forgot password?</button></p>
           </form>
+          <div id="freelancer-forgot-help" class="note" hidden>
+            <h2>Forgot your freelancer password?</h2>
+            <p>Freelancer passwords are reset by the SugboSkills admin team. Email <a href="mailto:sugboskills@gmail.com?subject=Freelancer%20password%20reset">sugboskills@gmail.com</a> or message the SugboSkills Facebook page with your <strong>freelancer username</strong>.</p>
+            <p>An admin will give you a temporary password. After you log in, change it in your profile.</p>
+          </div>
           <p class="note">You cannot sign up as a freelancer on SugboSkills. Applicants must complete an orientation and assessment first.</p>
           <p>For inquiries, visit the <a href="https://www.facebook.com/search/top?q=sugboskills" target="_blank" rel="noopener noreferrer">SugboSkills Facebook page</a> or email <a href="mailto:sugboskills@gmail.com">sugboskills@gmail.com</a>.</p>
         </div>
@@ -770,7 +790,7 @@
     <section class="screen" id="set-password" aria-labelledby="set-password-title">
       <div class="auth-card">
         <h1 id="set-password-title">Set your password</h1>
-        <p class="intro">Choose a password for your SugboSkills account.</p>
+        <p class="intro" id="set-password-intro">Choose a password for your SugboSkills account.</p>
         <form id="set-password-form">
           <div class="field"><label for="invite-password">New password</label><input id="invite-password" name="password" type="password" autocomplete="new-password" minlength="8" required></div>
           <div class="field"><label for="invite-password-confirm">Confirm password</label><input id="invite-password-confirm" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required></div>
@@ -1119,13 +1139,14 @@
       document.querySelectorAll("[data-auth-role]").forEach((button) => {
         button.setAttribute("aria-pressed", String(button.dataset.authRole === activeLoginRole));
       });
-      document.getElementById("client-login-form").hidden = clientSignupMode;
-      document.getElementById("client-signup-form").hidden = !clientSignupMode;
+      document.getElementById("client-login-form").hidden = clientAuthMode !== "login";
+      document.getElementById("client-signup-form").hidden = clientAuthMode !== "signup";
+      document.getElementById("client-forgot-form").hidden = clientAuthMode !== "forgot";
     }
 
     function showAuthRoute(role = "client") {
       activeLoginRole = role;
-      clientSignupMode = false;
+      clientAuthMode = "login";
       setAuthMessage("auth-message", "");
       updateAuthPanels();
       if (window.location.hash !== "#/login") window.location.hash = "/login";
@@ -1191,10 +1212,14 @@
         marketplaceState.bookings=[];
       }
       authReady = true;
-      if (session?.user && currentAuthProfile && new URLSearchParams(window.location.search).get("setup") === "1") {
+      const authLinkParams = new URLSearchParams(window.location.search);
+      if (authLinkParams.get("reset") === "1") passwordRecoveryMode = true;
+      if (session?.user && currentAuthProfile && (authLinkParams.get("setup") === "1" || passwordRecoveryMode)) {
+        updateSetPasswordCopy();
         window.location.hash = "/set-password";
         const inviteUrl = new URL(window.location.href);
         inviteUrl.searchParams.delete("setup");
+        inviteUrl.searchParams.delete("reset");
         window.history.replaceState(null, "", `${inviteUrl.pathname}${inviteUrl.search}${inviteUrl.hash}`);
       } else {
         renderRoute();
@@ -1224,7 +1249,7 @@
           ? [...field.options].some((option)=>option.selected!==option.defaultSelected)
           : field.value!==field.defaultValue;
       containers.forEach((container)=>container.querySelectorAll("input[id],textarea[id],select[id]").forEach((field)=>{
-        if(!edited(field)) return;
+        if(field.type==="file"||!edited(field)) return;
         fields.set(field.id,field.type==="checkbox"||field.type==="radio"?{checked:field.checked}:{value:field.value});
       }));
       const active=document.activeElement;
@@ -1272,6 +1297,7 @@
           // repeat sign-in events when the tab regains focus don't change the user,
           // so they must not reload and re-render the dashboard.
           if (event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") return;
+          if (event === "PASSWORD_RECOVERY") passwordRecoveryMode = true;
           if (event === "SIGNED_IN" && session?.user?.id && session.user.id === currentAuthProfile?.id) return;
           window.setTimeout(() => refreshAuthSession(session), 0);
         });
@@ -1454,6 +1480,51 @@
       }
     }
 
+    let passwordRecoveryMode = false;
+    function updateSetPasswordCopy() {
+      document.getElementById("set-password-title").textContent = passwordRecoveryMode ? "Reset your password" : "Set your password";
+      document.getElementById("set-password-intro").textContent = passwordRecoveryMode
+        ? "Choose a new password for your SugboSkills account."
+        : "Choose a password for your SugboSkills account.";
+    }
+    function passwordLinkRedirect(param) {
+      const url = new URL(window.location.href);
+      url.hash = "";
+      url.search = `?${param}=1`;
+      return url.toString();
+    }
+    async function handleForgotPassword(form) {
+      if (!supabaseClient) {
+        setAuthMessage("auth-message", "Supabase is not configured. Add the project URL and anon key first.", true);
+        return;
+      }
+      const email = String(new FormData(form).get("email") || "").trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        setAuthMessage("auth-message", "Enter the email address on your client account.", true);
+        return;
+      }
+      setAuthMessage("auth-message", "");
+      setFormLoading(form, true, "Sending...");
+      try {
+        const { error } = await supabaseClient.auth.resetPasswordForEmail(email, { redirectTo: passwordLinkRedirect("reset") });
+        if (error) {
+          const text = String(error.message || "").toLowerCase();
+          if (error.status === 429 || text.includes("rate limit") || text.includes("security purposes")) {
+            setAuthMessage("auth-message", "Too many reset requests. Please wait a few minutes and try again.", true);
+            return;
+          }
+          throw error;
+        }
+        form.reset();
+        // Same message whether or not the email has an account, so the form can't be used to look up accounts.
+        setAuthMessage("auth-message", `If ${email} belongs to a SugboSkills account, a password reset link is on its way. Check your inbox and spam folder.`);
+      } catch (error) {
+        console.error("Could not send the password reset email.", error);
+        setAuthMessage("auth-message", "The reset link could not be sent. Please try again later.", true);
+      } finally {
+        setFormLoading(form, false);
+      }
+    }
     async function handleSetPassword(form) {
       const data = new FormData(form);
       const password = String(data.get("password"));
@@ -1473,7 +1544,9 @@
         setFormLoading(form, false);
         return;
       }
-      setAuthMessage("set-password-message", "Password saved. You can now log in with your account.");
+      setAuthMessage("set-password-message", passwordRecoveryMode ? "Password reset. You can now log in with your new password." : "Password saved. You can now log in with your account.");
+      passwordRecoveryMode = false;
+      updateSetPasswordCopy();
       const { error: signOutError } = await supabaseClient.auth.signOut();
       if (signOutError) console.error("Password was saved, but sign-out failed.", signOutError);
       currentAuthProfile = null;
@@ -1570,6 +1643,114 @@
     const bookingMessageLoads = new Map();
     const companyReviewMessages = new Map();
     const bookingRatings = new Map();
+    const bookingAttachments = new Map();
+    const referenceBucket = "booking-references";
+    const referenceFileTypes = { "application/pdf":"pdf", "image/png":"png", "image/jpeg":"jpg" };
+    const maxReferenceFiles = 3;
+    const maxReferenceBytes = 10*1024*1024;
+    let clientBookingFiles = [];
+    function formatBytes(bytes) {
+      return bytes>=1024*1024?`${(bytes/1024/1024).toFixed(1)} MB`:`${Math.max(1,Math.round(bytes/1024))} KB`;
+    }
+    function referenceFileType(file) {
+      if(referenceFileTypes[file.type]) return file.type;
+      const ext=String(file.name).toLowerCase().split(".").pop();
+      return ext==="pdf"?"application/pdf":ext==="png"?"image/png":ext==="jpg"||ext==="jpeg"?"image/jpeg":"";
+    }
+    function addClientReferenceFiles(fileList) {
+      const problems=[];
+      for(const file of fileList) {
+        if(clientBookingFiles.length>=maxReferenceFiles) {problems.push(`You can attach up to ${maxReferenceFiles} files.`);break;}
+        if(!referenceFileType(file)) {problems.push(`${file.name} isn't a PDF, PNG or JPEG.`);continue;}
+        if(file.size>maxReferenceBytes) {problems.push(`${file.name} is larger than 10 MB.`);continue;}
+        if(file.size===0) {problems.push(`${file.name} is empty.`);continue;}
+        clientBookingFiles.push(file);
+      }
+      if(problems.length) showFreelancerToast(problems.join(" "),true);
+      renderClientReferencePicker();
+    }
+    function renderClientReferencePicker() {
+      const list=document.getElementById("client-booking-file-list");
+      const input=document.getElementById("client-booking-files");
+      if(!list||!input) return;
+      list.innerHTML=clientBookingFiles.map((file,index)=>`<li><span>${escapeHTML(file.name)} <small>· ${formatBytes(file.size)}</small></span><button class="workspace-compact-button" type="button" data-client-action="remove-reference" data-index="${index}" aria-label="Remove ${escapeHTML(file.name)}">Remove</button></li>`).join("");
+      input.disabled=clientBookingFiles.length>=maxReferenceFiles;
+    }
+    async function loadBookingAttachments(bookings) {
+      bookingAttachments.clear();
+      const ids=bookings.map((booking)=>booking.id);
+      if(!ids.length) return;
+      try {
+        const {data,error}=await supabaseClient.from("prototype_booking_attachments")
+          .select("id,booking_id,storage_path,file_name,content_type,size_bytes,created_at")
+          .in("booking_id",ids).order("created_at",{ascending:true});
+        if(error) throw error;
+        data.forEach((file)=>{
+          if(!bookingAttachments.has(file.booking_id)) bookingAttachments.set(file.booking_id,[]);
+          bookingAttachments.get(file.booking_id).push(file);
+        });
+      } catch(error) {
+        console.error("Could not load reference files.",error);
+      }
+    }
+    function renderBookingReferences(booking) {
+      const files=bookingAttachments.get(booking.id)||[];
+      if(!files.length) return "";
+      return `<div class="reference-files"><h4>Reference files from the client</h4><ul class="reference-file-list">${files.map((file)=>`<li><span>${file.content_type==="application/pdf"?"📄":"🖼️"} ${escapeHTML(file.file_name)} <small>· ${formatBytes(file.size_bytes)}</small></span><button class="workspace-compact-button" type="button" data-open-attachment="${escapeHTML(file.id)}">View</button></li>`).join("")}</ul></div>`;
+    }
+    async function openBookingAttachment(id) {
+      const file=[...bookingAttachments.values()].flat().find((item)=>item.id===id);
+      if(!file) return;
+      // Open the tab right away (inside the click) so popup blockers allow it.
+      const tab=window.open("about:blank","_blank");
+      try {
+        const {data,error}=await supabaseClient.storage.from(referenceBucket).createSignedUrl(file.storage_path,300);
+        if(error) throw error;
+        if(tab) {tab.opener=null;tab.location.href=data.signedUrl;}
+        else window.location.assign(data.signedUrl);
+      } catch(error) {
+        if(tab) tab.close();
+        console.error("Could not open the reference file.",error);
+        showFreelancerToast(`The file could not be opened: ${error.message}`,true);
+      }
+    }
+    async function addReferencesToBooking(bookingId, files) {
+      const booking=marketplaceState.bookings.find((item)=>item.id===bookingId&&item.clientId===marketplaceClient.id);
+      if(!booking||!files.length) return;
+      const room=maxReferenceFiles-(bookingAttachments.get(bookingId)||[]).length;
+      const problems=[];
+      const accepted=[];
+      for(const file of files) {
+        if(accepted.length>=room) {problems.push(`This booking can have up to ${maxReferenceFiles} files.`);break;}
+        if(!referenceFileType(file)) {problems.push(`${file.name} isn't a PDF, PNG or JPEG.`);continue;}
+        if(file.size>maxReferenceBytes) {problems.push(`${file.name} is larger than 10 MB.`);continue;}
+        if(file.size===0) {problems.push(`${file.name} is empty.`);continue;}
+        accepted.push(file);
+      }
+      if(!accepted.length) {showFreelancerToast(problems.join(" ")||"No files were added.",true);return;}
+      showFreelancerToast(`Uploading ${accepted.length} file${accepted.length>1?"s":""}...`);
+      const uploaded=await uploadBookingReferences(bookingId,accepted);
+      await loadBookingAttachments(marketplaceState.bookings);
+      renderClientPage();
+      if(uploaded<accepted.length) showFreelancerToast(`${accepted.length-uploaded} of ${accepted.length} file${accepted.length>1?"s":""} could not be uploaded. ${problems.join(" ")}`.trim(),true);
+      else showFreelancerToast(`${uploaded} reference file${uploaded>1?"s":""} added. Your freelancer can now view ${uploaded>1?"them":"it"}. ${problems.join(" ")}`.trim(),problems.length>0);
+    }
+    async function uploadBookingReferences(bookingId, files) {
+      let uploaded=0;
+      for(const file of files) {
+        const contentType=referenceFileType(file);
+        const path=`${bookingId}/${crypto.randomUUID()}.${referenceFileTypes[contentType]}`;
+        const {error:uploadError}=await supabaseClient.storage.from(referenceBucket).upload(path,file,{contentType,upsert:false});
+        if(uploadError) {console.error(`Could not upload ${file.name}.`,uploadError);continue;}
+        const {error:recordError}=await supabaseClient.from("prototype_booking_attachments").insert({
+          booking_id:bookingId,uploaded_by:currentAuthProfile.id,storage_path:path,
+          file_name:String(file.name).slice(0,200),content_type:contentType,size_bytes:file.size
+        });
+        if(recordError) {console.error(`Could not save the record for ${file.name}.`,recordError);continue;}
+        uploaded+=1;
+      }
+      return uploaded;
+    }
     const companyReviewMessageLoads = new Map();
     let activeBookingConversationId = "";
     let activeFreelancerReviewBookingId = "";
@@ -1924,7 +2105,7 @@
         bookings=data.map(mapPrototypeBooking);
       }
       marketplaceState.bookings=bookings;
-      await loadBookingRatings(bookings);
+      await Promise.all([loadBookingRatings(bookings),loadBookingAttachments(bookings)]);
       marketplaceClient={
         id:currentAuthProfile?.id||"",name:currentAuthProfile?.full_name||"Client",
         business:currentAuthProfile?.business_name||"",email:currentAuthProfile?.email||"",
@@ -2464,7 +2645,7 @@
       );
     }
     function renderPrototypeBookingGig(booking) {
-      return `<article class="freelancer-gig"><div class="gig-top"><div><h3>${escapeHTML(booking.title)}</h3><span class="gig-client">${escapeHTML(booking.skill)} · ${escapeHTML(booking.level)} · Client booking</span></div>${statusPill("pending")}</div><div class="gig-meta"><span>Client: ${escapeHTML(booking.clientName||"Not provided")}</span><span>Business: ${escapeHTML(booking.clientBusiness||"Not provided")}</span></div><p class="gig-description">${escapeHTML(booking.description)}</p><p class="muted-small">${escapeHTML(booking.requirements)}</p><div class="gig-meta"><span>Requested date: ${escapeHTML(booking.date)}</span><span>Deadline: ${escapeHTML(booking.deadline)}</span><span>Project budget: ${bookingPriceText(booking)}${rushBadge(booking)}</span></div><div class="gig-actions"><button class="button" type="button" data-market-booking-action="accept" data-booking-id="${escapeHTML(booking.id)}">Accept</button><button class="button secondary" type="button" data-market-booking-action="decline" data-booking-id="${escapeHTML(booking.id)}">Decline</button></div></article>`;
+      return `<article class="freelancer-gig"><div class="gig-top"><div><h3>${escapeHTML(booking.title)}</h3><span class="gig-client">${escapeHTML(booking.skill)} · ${escapeHTML(booking.level)} · Client booking</span></div>${statusPill("pending")}</div><div class="gig-meta"><span>Client: ${escapeHTML(booking.clientName||"Not provided")}</span><span>Business: ${escapeHTML(booking.clientBusiness||"Not provided")}</span></div><p class="gig-description">${escapeHTML(booking.description)}</p><p class="muted-small">${escapeHTML(booking.requirements)}</p>${renderBookingReferences(booking)}<div class="gig-meta"><span>Requested date: ${escapeHTML(booking.date)}</span><span>Deadline: ${escapeHTML(booking.deadline)}</span><span>Project budget: ${bookingPriceText(booking)}${rushBadge(booking)}</span></div><div class="gig-actions"><button class="button" type="button" data-market-booking-action="accept" data-booking-id="${escapeHTML(booking.id)}">Accept</button><button class="button secondary" type="button" data-market-booking-action="decline" data-booking-id="${escapeHTML(booking.id)}">Decline</button></div></article>`;
     }
     function renderPrototypeFreelancerRequests() {
       const assigned=prototypeFreelancerRequests();
@@ -2548,6 +2729,7 @@
         return `<article class="freelancer-gig">
           <div class="gig-top"><div><h3>${escapeHTML(booking.title)}</h3><span class="gig-client">${escapeHTML(booking.clientName)} · ${escapeHTML(booking.clientBusiness)} · ${escapeHTML(booking.skill)} · ${escapeHTML(booking.level)}</span></div><span class="status-pill ${statusClass}">${escapeHTML(statusLabel)}</span></div>
           <p class="gig-description">${escapeHTML(booking.description)}</p>
+          ${renderBookingReferences(booking)}
           <div class="gig-meta"><span>Start: ${escapeHTML(booking.date)}</span><span>Deadline: ${escapeHTML(booking.deadline)}</span><span>Sample budget: ${bookingPriceText(booking)}${rushBadge(booking)}</span></div>
           ${actions}<div class="gig-actions"><button class="button secondary small-button" type="button" data-open-booking-messages="${escapeHTML(booking.id)}">Open project messages</button></div>
         </article>`;
@@ -2836,14 +3018,14 @@
     document.querySelectorAll("[data-auth-role]").forEach((button) => {
       button.addEventListener("click", () => {
         activeLoginRole = button.dataset.authRole;
-        clientSignupMode = false;
+        clientAuthMode = "login";
         setAuthMessage("auth-message", "");
         updateAuthPanels();
       });
     });
     document.querySelectorAll("[data-auth-mode]").forEach((button) => {
       button.addEventListener("click", () => {
-        clientSignupMode = button.dataset.authMode === "signup";
+        clientAuthMode = ["signup","forgot"].includes(button.dataset.authMode) ? button.dataset.authMode : "login";
         setAuthMessage("auth-message", "");
         updateAuthPanels();
       });
@@ -2859,6 +3041,15 @@
     document.getElementById("freelancer-login-form").addEventListener("submit", (event) => {
       event.preventDefault();
       handleLogin(event.currentTarget, "freelancer");
+    });
+    document.getElementById("client-forgot-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      handleForgotPassword(event.currentTarget);
+    });
+    document.querySelector("[data-freelancer-forgot]").addEventListener("click", (event) => {
+      const help = document.getElementById("freelancer-forgot-help");
+      help.hidden = !help.hidden;
+      event.currentTarget.setAttribute("aria-expanded", String(!help.hidden));
     });
     document.getElementById("client-signup-form").addEventListener("submit", (event) => {
       event.preventDefault();
@@ -2946,7 +3137,7 @@
     };
     let activeAdminPage="overview";
     let activeClientPage="overview";
-    let clientSignupMode=false;
+    let clientAuthMode="login";
     let adminScheduleDate=dateAfterDays(0);
     let adminProjectFilter="";
     let clientBookingDate=dateAfterDays(1);
@@ -3058,6 +3249,7 @@
         </article>
         <h2 class="workspace-section-title">Existing accounts</h2>
         <p id="admin-account-action-message" class="auth-message" role="status" aria-live="polite"></p>
+        <div id="admin-temp-password" hidden></div>
         <p id="admin-account-list-message" class="workspace-muted" role="status" aria-live="polite">Loading accounts...</p>
         <div class="account-table"><table><thead><tr><th>Name</th><th>Username</th><th>Email/contact</th><th>Role</th><th>Skill</th><th>Level</th><th>Team</th><th>Status</th><th>Actions</th></tr></thead><tbody id="admin-account-rows"></tbody></table></div>`;
     }
@@ -3076,7 +3268,7 @@
         message.textContent = `Could not load accounts: ${error.message}`;
         return;
       }
-      rows.innerHTML = data.map((profile) => `<tr><td>${escapeHTML(profile.full_name || "")}</td><td>${escapeHTML(profile.username)}</td><td>${profile.role === "freelancer" ? "Not used" : escapeHTML(profile.email)}</td><td>${escapeHTML(profile.role)}</td><td>${escapeHTML(profile.skill || "—")}</td><td>${escapeHTML(profile.level || "—")}</td><td>${escapeHTML(profile.team || "—")}</td><td>${escapeHTML(profile.status)}</td><td>${profile.status === "active" && profile.role !== "freelancer" ? `<button class="workspace-compact-button" type="button" data-account-action="resend" data-id="${escapeHTML(profile.id)}">Resend invite</button>` : ""} <button class="workspace-compact-button" type="button" data-account-action="${profile.status === "active" ? "deactivate" : "activate"}" data-id="${escapeHTML(profile.id)}" ${profile.id === currentAuthProfile?.id ? "disabled" : ""}>${profile.status === "active" ? "Deactivate" : "Activate"}</button></td></tr>`).join("");
+      rows.innerHTML = data.map((profile) => `<tr><td>${escapeHTML(profile.full_name || "")}</td><td>${escapeHTML(profile.username)}</td><td>${profile.role === "freelancer" ? "Not used" : escapeHTML(profile.email)}</td><td>${escapeHTML(profile.role)}</td><td>${escapeHTML(profile.skill || "—")}</td><td>${escapeHTML(profile.level || "—")}</td><td>${escapeHTML(profile.team || "—")}</td><td>${escapeHTML(profile.status)}</td><td>${profile.status === "active" && profile.role !== "freelancer" ? `<button class="workspace-compact-button" type="button" data-account-action="resend" data-id="${escapeHTML(profile.id)}">Resend invite</button>` : ""}${profile.status === "active" && profile.role === "freelancer" ? `<button class="workspace-compact-button" type="button" data-account-action="reset-password" data-id="${escapeHTML(profile.id)}" data-username="${escapeHTML(profile.username || "")}">Reset password</button>` : ""} <button class="workspace-compact-button" type="button" data-account-action="${profile.status === "active" ? "deactivate" : "activate"}" data-id="${escapeHTML(profile.id)}" ${profile.id === currentAuthProfile?.id ? "disabled" : ""}>${profile.status === "active" ? "Deactivate" : "Activate"}</button></td></tr>`).join("");
       message.textContent = data.length ? `${data.length} account${data.length === 1 ? "" : "s"} found.` : "No accounts found.";
     }
 
@@ -3165,6 +3357,36 @@
       }
       const id = button.dataset.id;
       if (!id) return;
+      if (action === "reset-password") {
+        const username = button.dataset.username || "this freelancer";
+        if (!window.confirm(`Reset the password for ${username}? Their current password will stop working, and you'll get a temporary password to share with them.`)) return;
+        const message = document.getElementById("admin-account-action-message");
+        const output = document.getElementById("admin-temp-password");
+        button.disabled = true;
+        message.classList.remove("error");
+        message.textContent = "Resetting password...";
+        output.hidden = true;
+        output.replaceChildren();
+        try {
+          const result = await invokeAccountFunction({ action: "resetFreelancerPassword", userId: id });
+          message.textContent = result.message || "Temporary password created.";
+          output.innerHTML = `<div class="field"><label for="admin-temp-password-text">Temporary login for ${escapeHTML(result.username || username)} (shown once)</label><input id="admin-temp-password-text" readonly></div>`;
+          const field = document.getElementById("admin-temp-password-text");
+          field.value = `Username: ${result.username || username} · Temporary password: ${result.password}`;
+          output.hidden = false;
+          field.select();
+        } catch (error) {
+          console.error(`Could not reset the password for account ${id}.`, error);
+          const errorMessage = String(error?.message || "");
+          message.textContent = errorMessage.includes("Unsupported account action")
+            ? "The deployed create-user function is outdated. From the project folder run: npx supabase functions deploy create-user"
+            : `Password reset failed: ${errorMessage}`;
+          message.classList.add("error");
+        } finally {
+          button.disabled = false;
+        }
+        return;
+      }
       if (action === "deactivate" && !window.confirm("Deactivate this account? It will no longer be able to log in.")) return;
       const message = document.getElementById("admin-account-action-message");
       button.disabled = true;
@@ -3204,13 +3426,14 @@
           <div class="workspace-section-title"><h2>${escapeHTML(booking.title)}</h2>${workspaceStatus(booking.status)}</div>
           <div class="client-order-meta"><span>${escapeHTML(booking.skill)}</span><span>Freelancer: ${escapeHTML(booking.freelancerName)}</span><span>${escapeHTML(booking.level)}</span></div>
           <div class="client-order-meta"><span>Ref ${escapeHTML(booking.reference)}</span><span>${escapeHTML(booking.date)} to ${escapeHTML(booking.deadline)}</span></div>
-          <p>${escapeHTML(booking.description)}</p><strong class="client-order-budget">Project budget: ${bookingPriceText(booking)}${rushBadge(booking)}</strong>
+          <p>${escapeHTML(booking.description)}</p>${renderBookingReferences(booking).replace("Reference files from the client","Your reference files")}<strong class="client-order-budget">Project budget: ${bookingPriceText(booking)}${rushBadge(booking)}</strong>
           ${booking.status==="Cancelled"||booking.status==="Declined"
             ? `<p class="workspace-muted">This request was ${escapeHTML(booking.status.toLowerCase())}.</p>`
             : `${renderOrderTracker(booking)}<div class="client-payment-summary"><strong>Test escrow:</strong> ${escapeHTML(booking.paymentStatus)}. No real money is charged or transferred.</div>
               ${booking.paymentStatus==="Unpaid"&&booking.status==="Confirmed"?`<div class="workspace-actions"><button class="workspace-compact-button" type="button" data-client-action="fund-test-escrow" data-id="${escapeHTML(booking.id)}">Fund test escrow · ${money(bookingTotal(booking))}</button></div>`:""}
               ${booking.paymentStatus==="Held (Test)"&&booking.projectStatus==="Submitted"?`<div class="workspace-actions"><button class="button" type="button" data-client-action="release-test-payment" data-id="${escapeHTML(booking.id)}">Approve delivery &amp; release test payment</button></div>`:""}
               ${booking.paymentStatus==="Released (Test)"?'<p class="project-success">Project successful — your delivery was approved, the test payment was released, and the project was added to the freelancer’s portfolio.</p>'+renderBookingRating(booking,"client"):""}
+              ${(bookingAttachments.get(booking.id)||[]).length<maxReferenceFiles?`<div class="workspace-actions"><label class="workspace-compact-button" for="add-references-${escapeHTML(booking.id)}">📎 Add reference files</label><input class="sr-only" id="add-references-${escapeHTML(booking.id)}" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" multiple data-add-references="${escapeHTML(booking.id)}"><small class="workspace-muted">PDF, PNG or JPEG · ${maxReferenceFiles-(bookingAttachments.get(booking.id)||[]).length} more allowed, 10 MB each</small></div>`:""}
               <div class="workspace-actions"><button class="workspace-compact-button" type="button" data-client-action="open-messages" data-id="${escapeHTML(booking.id)}">Open project messages</button>
                 ${booking.status==="Pending"?`<button class="workspace-compact-button" type="button" data-client-action="cancel-booking" data-id="${escapeHTML(booking.id)}">Cancel request</button>`:""}
               </div>`}
@@ -3231,7 +3454,7 @@
       const options=slots.filter(({profile})=>profile&&profile.status==="Active").map(({profile,booking})=>`<option value="${escapeHTML(profile.id)}" data-level="${escapeHTML(profile.level)}" ${booking?"disabled":""} ${!booking&&profile.id===clientBookingFreelancerId?"selected":""}>${escapeHTML(profile.name)} · ${escapeHTML(profile.level)} · ${booking?"Booked":"Available"}</option>`).join("");
       const deadlineLimit=clientBookingFreelancerId?bookingDeadlineLimit(date,skill,getRosterProfile(clientBookingFreelancerId)?.level):null;
       const hasAvailableSlot=slots.some(({profile,booking})=>profile?.status==="Active"&&!booking);
-      return `${workspaceHeading("Request a freelancer","Choose a service, day, and available freelancer, then share your project brief.")}${prototypeDataNotice()}<article class="workspace-card"><form class="workspace-form" data-client-booking-form><div class="field"><label for="client-booking-name">Your name</label><input id="client-booking-name" name="clientName" value="${escapeHTML(marketplaceClient.name)}" maxlength="80" required></div><div class="field"><label for="client-booking-business">Business / organization</label><input id="client-booking-business" name="business" value="${escapeHTML(marketplaceClient.business)}" maxlength="100" required></div><div class="field"><label for="client-booking-skill">Digital skill</label><select id="client-booking-skill" name="skill">${platformSkills.map((item)=>`<option ${item===skill?"selected":""}>${escapeHTML(item)}</option>`).join("")}</select></div><div class="field"><label for="client-booking-date">Booking date</label><input id="client-booking-date" type="date" name="date" min="${dateAfterDays(0)}" value="${escapeHTML(date)}" required></div><div class="field wide"><span class="workspace-muted">Daily rotation · Team ${defaultTeamForDate(date)===0?"A":"B"} · Only one Advanced and one Intermediate slot per skill</span></div><div class="field"><label for="client-booking-freelancer">Available freelancer</label><select id="client-booking-freelancer" name="freelancerId" required><option value="" ${clientBookingFreelancerId?"":"selected"}>Choose an available freelancer</option>${options||'<option disabled>No active freelancers are scheduled</option>'}</select>${hasAvailableSlot?"":'<small class="workspace-muted">No slots remain for this skill on that date. Choose another date or service.</small>'}</div><div class="field"><label for="client-booking-budget">Project budget (PHP)</label><select id="client-booking-budget" name="budget" required ${clientBookingFreelancerId?"":"disabled"}>${bookingBudgetOptions(skill,getRosterProfile(clientBookingFreelancerId)?.level)}</select><small class="workspace-muted" id="client-booking-budget-hint">${clientBookingFreelancerId?`${escapeHTML(skill)} · ${escapeHTML(getRosterProfile(clientBookingFreelancerId)?.level||"")} rate`:"Prices depend on the skill and the freelancer's level."}</small></div><div class="field wide"><span class="workspace-muted">Need it faster? Add a rush order to choose an earlier deadline for an extra fee.</span><div><button class="rush-toggle" type="button" id="client-booking-rush" data-client-action="toggle-rush" aria-pressed="${clientBookingRush}" aria-controls="client-booking-rush-panel">${clientBookingRush?"⚡ Rush order added":"⚡ Rush order"}</button></div><div class="rush-fee-panel" id="client-booking-rush-panel" ${clientBookingRush?"":"hidden"}><small class="workspace-muted">Pick a rush deadline in the Preferred deadline list. The fee depends on how soon you need it.</small><small class="rush-total" id="client-booking-rush-total" aria-live="polite"></small></div></div><div class="field"><label for="client-booking-deadline">Preferred deadline</label><select id="client-booking-deadline" name="deadline" required ${deadlineLimit?"":"disabled"}>${bookingDeadlineOptions(date,skill,getRosterProfile(clientBookingFreelancerId)?.level)}</select><small class="workspace-muted" id="client-booking-deadline-hint">${escapeHTML(bookingDeadlineHint(skill,getRosterProfile(clientBookingFreelancerId)?.level))}</small></div><div class="field"><label for="client-booking-title">Project title</label><input id="client-booking-title" name="title" maxlength="100" required></div><div class="field wide"><label for="client-booking-description">Project brief</label><textarea id="client-booking-description" name="description" maxlength="1200" required placeholder="Describe the work and expected deliverables."></textarea></div><div class="field wide"><label for="client-booking-requirements">Requirements</label><textarea id="client-booking-requirements" name="requirements" maxlength="800" required placeholder="Dimensions, formats, references, or other requirements."></textarea></div><div class="field wide"><p class="workspace-muted">Prototype requests are stored in Supabase and visible to anyone switching to the assigned freelancer account. Do not include private or confidential details. The freelancer must accept before work begins; no payment is processed.</p><button class="button" type="submit">Send request</button></div></form></article>`;
+      return `${workspaceHeading("Request a freelancer","Choose a service, day, and available freelancer, then share your project brief.")}${prototypeDataNotice()}<article class="workspace-card"><form class="workspace-form" data-client-booking-form><div class="field"><label for="client-booking-name">Your name</label><input id="client-booking-name" name="clientName" value="${escapeHTML(marketplaceClient.name)}" maxlength="80" required></div><div class="field"><label for="client-booking-business">Business / organization</label><input id="client-booking-business" name="business" value="${escapeHTML(marketplaceClient.business)}" maxlength="100" required></div><div class="field"><label for="client-booking-skill">Digital skill</label><select id="client-booking-skill" name="skill">${platformSkills.map((item)=>`<option ${item===skill?"selected":""}>${escapeHTML(item)}</option>`).join("")}</select></div><div class="field"><label for="client-booking-date">Booking date</label><input id="client-booking-date" type="date" name="date" min="${dateAfterDays(0)}" value="${escapeHTML(date)}" required></div><div class="field wide"><span class="workspace-muted">Daily rotation · Team ${defaultTeamForDate(date)===0?"A":"B"} · Only one Advanced and one Intermediate slot per skill</span></div><div class="field"><label for="client-booking-freelancer">Available freelancer</label><select id="client-booking-freelancer" name="freelancerId" required><option value="" ${clientBookingFreelancerId?"":"selected"}>Choose an available freelancer</option>${options||'<option disabled>No active freelancers are scheduled</option>'}</select>${hasAvailableSlot?"":'<small class="workspace-muted">No slots remain for this skill on that date. Choose another date or service.</small>'}</div><div class="field"><label for="client-booking-budget">Project budget (PHP)</label><select id="client-booking-budget" name="budget" required ${clientBookingFreelancerId?"":"disabled"}>${bookingBudgetOptions(skill,getRosterProfile(clientBookingFreelancerId)?.level)}</select><small class="workspace-muted" id="client-booking-budget-hint">${clientBookingFreelancerId?`${escapeHTML(skill)} · ${escapeHTML(getRosterProfile(clientBookingFreelancerId)?.level||"")} rate`:"Prices depend on the skill and the freelancer's level."}</small></div><div class="field wide"><span class="workspace-muted">Need it faster? Add a rush order to choose an earlier deadline for an extra fee.</span><div><button class="rush-toggle" type="button" id="client-booking-rush" data-client-action="toggle-rush" aria-pressed="${clientBookingRush}" aria-controls="client-booking-rush-panel">${clientBookingRush?"⚡ Rush order added":"⚡ Rush order"}</button></div><div class="rush-fee-panel" id="client-booking-rush-panel" ${clientBookingRush?"":"hidden"}><small class="workspace-muted">Pick a rush deadline in the Preferred deadline list. The fee depends on how soon you need it.</small><small class="rush-total" id="client-booking-rush-total" aria-live="polite"></small></div></div><div class="field"><label for="client-booking-deadline">Preferred deadline</label><select id="client-booking-deadline" name="deadline" required ${deadlineLimit?"":"disabled"}>${bookingDeadlineOptions(date,skill,getRosterProfile(clientBookingFreelancerId)?.level)}</select><small class="workspace-muted" id="client-booking-deadline-hint">${escapeHTML(bookingDeadlineHint(skill,getRosterProfile(clientBookingFreelancerId)?.level))}</small></div><div class="field"><label for="client-booking-title">Project title</label><input id="client-booking-title" name="title" maxlength="100" required></div><div class="field wide"><label for="client-booking-description">Project brief</label><textarea id="client-booking-description" name="description" maxlength="1200" required placeholder="Describe the work and expected deliverables."></textarea></div><div class="field wide"><label for="client-booking-requirements">Requirements</label><textarea id="client-booking-requirements" name="requirements" maxlength="800" required placeholder="Dimensions, formats, references, or other requirements."></textarea></div><div class="field wide"><label for="client-booking-files">Reference files (optional)</label><input id="client-booking-files" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" multiple><small class="workspace-muted">PDF, PNG or JPEG only · up to ${maxReferenceFiles} files, 10 MB each. Only your freelancer and SugboSkills admins can see them.</small><ul class="reference-file-list" id="client-booking-file-list" aria-live="polite"></ul></div><div class="field wide"><p class="workspace-muted">Prototype requests are stored in Supabase and visible to anyone switching to the assigned freelancer account. Do not include private or confidential details. The freelancer must accept before work begins; no payment is processed.</p><button class="button" type="submit">Send request</button></div></form></article>`;
     }
     function renderClientOverview() {
       const bookings=marketplaceState.bookings.filter((booking)=>booking.clientId===marketplaceClient.id&&booking.status!=="Cancelled");
@@ -3272,6 +3495,7 @@
         if(bookingNotice) bookingNotice.textContent="Your request is saved to Supabase under your client account and sent to the selected freelancer. The freelancer must accept before work begins; no payment is processed.";
         if(budgetLabel) budgetLabel.textContent="Project budget (PHP)";
         updateRushOrderUI();
+        renderClientReferencePicker();
       }
       const heading=container.querySelector("h1");
       if(heading) document.getElementById("client-dashboard-title").textContent=heading.textContent;
@@ -3299,7 +3523,7 @@
       openWorkspaceDialog(`Assign ${level} freelancer`,`<p>${escapeHTML(skill)} · ${escapeHTML(date)}. Only active freelancers with the matching skill and experience level can be assigned.</p><form class="workspace-form" data-workspace-form="schedule" data-skill="${escapeHTML(skill)}" data-level="${escapeHTML(level)}" data-date="${escapeHTML(date)}"><div class="field wide"><label for="admin-schedule-freelancer">Freelancer</label><select id="admin-schedule-freelancer" name="freelancerId" required>${profiles.map((profile)=>`<option value="${escapeHTML(profile.id)}" ${profile.id===current?.id?"selected":""}>${escapeHTML(profile.name)}</option>`).join("")}</select></div><div class="field wide"><p class="workspace-muted">Booked slots cannot be reassigned. One Advanced and one Intermediate slot remain available for each skill and day.</p><div class="dialog-actions"><button class="workspace-compact-button" type="button" data-workspace-action="close-dialog">Cancel</button><button class="button" type="submit">Save assignment</button></div></div></form>`);
     }
     function openBookingDetails(booking) {
-      openWorkspaceDialog(`Booking ${booking.reference}`,`<div class="workspace-grid"><div><span class="workspace-muted">CLIENT</span><p>${escapeHTML(booking.clientName)} · ${escapeHTML(booking.clientBusiness)}</p></div><div><span class="workspace-muted">FREELANCER</span><p>${escapeHTML(booking.freelancerName)} · ${escapeHTML(booking.level)}</p></div><div><span class="workspace-muted">SKILL / DATE</span><p>${escapeHTML(booking.skill)} · ${escapeHTML(booking.date)}</p></div><div><span class="workspace-muted">DEADLINE / PRICE</span><p>${escapeHTML(booking.deadline)} · ${bookingPriceText(booking)}${rushBadge(booking)}</p></div></div><h3>${escapeHTML(booking.title)}</h3><p>${escapeHTML(booking.description)}</p><p><strong>Requirements:</strong> ${escapeHTML(booking.requirements)}</p><p>Booking status: ${escapeHTML(booking.status)} · Project status: ${escapeHTML(booking.projectStatus)} · Payment: ${escapeHTML(booking.paymentStatus)} (simulated)</p><div class="dialog-actions"><button class="workspace-compact-button" type="button" data-workspace-action="close-dialog">Close</button></div>`);
+      openWorkspaceDialog(`Booking ${booking.reference}`,`<div class="workspace-grid"><div><span class="workspace-muted">CLIENT</span><p>${escapeHTML(booking.clientName)} · ${escapeHTML(booking.clientBusiness)}</p></div><div><span class="workspace-muted">FREELANCER</span><p>${escapeHTML(booking.freelancerName)} · ${escapeHTML(booking.level)}</p></div><div><span class="workspace-muted">SKILL / DATE</span><p>${escapeHTML(booking.skill)} · ${escapeHTML(booking.date)}</p></div><div><span class="workspace-muted">DEADLINE / PRICE</span><p>${escapeHTML(booking.deadline)} · ${bookingPriceText(booking)}${rushBadge(booking)}</p></div></div><h3>${escapeHTML(booking.title)}</h3><p>${escapeHTML(booking.description)}</p><p><strong>Requirements:</strong> ${escapeHTML(booking.requirements)}</p>${renderBookingReferences(booking)}<p>Booking status: ${escapeHTML(booking.status)} · Project status: ${escapeHTML(booking.projectStatus)} · Payment: ${escapeHTML(booking.paymentStatus)} (simulated)</p><div class="dialog-actions"><button class="workspace-compact-button" type="button" data-workspace-action="close-dialog">Close</button></div>`);
     }
     function filterAdminTable() {
       const query=(document.getElementById("admin-booking-search")?.value||"").trim().toLowerCase();
@@ -3488,6 +3712,11 @@
       if(conversation) {activeBookingConversationId=conversation.dataset.bookingConversationId;renderClientPage();return;}
       const action=event.target.closest("[data-client-action]");
       if(!action) return;
+      if(action.dataset.clientAction==="remove-reference") {
+        clientBookingFiles.splice(Number(action.dataset.index),1);
+        renderClientReferencePicker();
+        return;
+      }
       if(action.dataset.clientAction==="toggle-rush") {
         clientBookingRush=!clientBookingRush;
         refreshBookingDeadlineField();
@@ -3602,22 +3831,32 @@
         }
         setFormLoading(form,true,"Sending request...");
         try {
-          const {error}=await supabaseClient.from("prototype_bookings").insert({
+          const {data:created,error}=await supabaseClient.from("prototype_bookings").insert({
             client_id:currentAuthProfile.id,client_name:clientName,client_business:business,
             freelancer_id:currentProfile.id,title,description,requirements,skill,
             level:currentProfile.level,booking_date:date,deadline:String(data.get("deadline")),budget,
             rush_order:clientBookingRush,rush_fee:rushFee
-          });
+          }).select("id").single();
           if(error) {
             if(error.code==="23505") throw new Error("That freelancer's slot was just requested. Choose another available date.");
             throw error;
           }
           Object.assign(marketplaceClient,{name:clientName,business});
+          const files=clientBookingFiles.slice();
+          let uploaded=0;
+          if(files.length) {
+            setFormLoading(form,false);
+            setFormLoading(form,true,"Uploading files...");
+            uploaded=await uploadBookingReferences(created.id,files);
+          }
+          clientBookingFiles=[];
           await refreshPrototypeMarketplaceData();
           activeClientPage="bookings";
           clientBookingRush=false;
           renderClientPage();
-          showFreelancerToast("Your request was saved. The freelancer can accept or decline it.");
+          showFreelancerToast(uploaded<files.length
+            ? `Your request was saved, but ${files.length-uploaded} of ${files.length} reference file${files.length>1?"s":""} could not be uploaded. Share them through project messages instead.`
+            : "Your request was saved. The freelancer can accept or decline it.",uploaded<files.length);
         } catch(error) {
           console.error("Could not save the client booking request.",error);
           showFreelancerToast(`Request could not be saved: ${error.message}`,true);
@@ -3680,6 +3919,8 @@
         }
       }
       if(event.target.matches("#client-booking-budget,#client-booking-deadline")) updateRushOrderUI();
+      if(event.target.matches("#client-booking-files")) {addClientReferenceFiles([...event.target.files]);event.target.value="";}
+      if(event.target.matches("[data-add-references]")) {const input=event.target;const files=[...input.files];input.value="";void addReferencesToBooking(input.dataset.addReferences,files);}
     });
     document.getElementById("admin-page-content").addEventListener("input",(event)=>{
       if(event.target.matches("#admin-booking-search,#admin-booking-skill,#admin-booking-status")) filterAdminTable();
@@ -3759,6 +4000,10 @@
     document.getElementById("admin-page-content").addEventListener("click",(event)=>{
       const action=event.target.closest("[data-account-action]");
       if(action) handleAdminAccountAction(action);
+    });
+    document.addEventListener("click",(event)=>{
+      const button=event.target.closest("[data-open-attachment]");
+      if(button) {event.preventDefault();void openBookingAttachment(button.dataset.openAttachment);}
     });
     renderFreelancers();
     renderPackages();

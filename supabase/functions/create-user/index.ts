@@ -293,6 +293,34 @@ Deno.serve(async (request: Request) => {
       return respond({ message: `Account setup email resent to ${profile.email}.` }, 200, allowOrigin);
     }
 
+    if (action === "resetFreelancerPassword") {
+      const userId = typeof body.userId === "string" ? body.userId : "";
+      if (!userId) return respond({ error: "A user ID is required." }, 400, allowOrigin);
+      const { data: profile, error: profileLookupError } = await adminClient
+        .from("profiles")
+        .select("id, role, status, username")
+        .eq("id", userId)
+        .maybeSingle();
+      if (profileLookupError || !profile) return respond({ error: "Could not find that account." }, 404, allowOrigin);
+      if (profile.role !== "freelancer") {
+        return respond({ error: "Only freelancer passwords can be reset here. Clients use the Forgot password link." }, 400, allowOrigin);
+      }
+      if (profile.status !== "active") {
+        return respond({ error: "Activate this freelancer account before resetting its password." }, 400, allowOrigin);
+      }
+      // Readable temporary password: no look-alike characters (0/O, 1/l/I).
+      const alphabet = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      const bytes = crypto.getRandomValues(new Uint8Array(12));
+      const temporaryPassword = Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join("");
+      const { error: passwordError } = await adminClient.auth.admin.updateUserById(userId, { password: temporaryPassword });
+      if (passwordError) return respond({ error: passwordError.message }, 400, allowOrigin);
+      return respond({
+        message: `Temporary password created for ${profile.username}. Share it privately; they can change it in their profile after logging in.`,
+        username: profile.username,
+        password: temporaryPassword
+      }, 200, allowOrigin);
+    }
+
     if (action === "deactivate" || action === "activate") {
       const userId = typeof body.userId === "string" ? body.userId : "";
       if (!userId) return respond({ error: "A user ID is required." }, 400, allowOrigin);
