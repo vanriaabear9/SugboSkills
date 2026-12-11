@@ -477,6 +477,12 @@
     .conversation-button .nav-badge { flex:0 0 auto; margin-left:auto; }
     .conversation-button.has-unread strong { color:#1b3a26; }
     .conversation-button.has-unread small { color:#3d4f42; font-weight:650; }
+    .price-offer { flex:0 0 auto; margin:0; padding:.6rem .75rem; border-bottom:1px solid #f0d9ad; background:#fffaf0; font-size:.72rem; }
+    .price-offer strong { color:#7a4b0c; }
+    .price-offer p { margin:.2rem 0 .45rem; }
+    .price-offer .workspace-actions { margin:0; flex-wrap:wrap; }
+    .price-offer-form { display:flex; flex-wrap:wrap; align-items:flex-end; gap:.45rem; }
+    .price-offer-form select { min-width:150px; }
     .status-confirm { margin:.75rem 0; padding:.75rem .8rem; border:1px solid #f0c98a; border-radius:9px; background:#fff8ec; font-size:.74rem; }
     .status-confirm strong { color:#7a4b0c; }
     .status-confirm textarea { width:100%; min-height:60px; margin:.4rem 0; }
@@ -1700,6 +1706,111 @@
     const companyReviewMessages = new Map();
     const bookingRatings = new Map();
     const unreadCounts = new Map();
+    const priceOffers = new Map();
+    let priceOfferFormBookingId = "";
+    function canNegotiatePrice(booking) {
+      return ["Pending","Confirmed"].includes(booking.status)&&booking.paymentStatus==="Unpaid"
+        &&!["Submitted","Completed","Cancelled"].includes(booking.projectStatus);
+    }
+    function openPriceOffer(bookingId) {
+      return (priceOffers.get(bookingId)||[]).find((offer)=>["pending","declined"].includes(offer.status))||null;
+    }
+    async function loadPriceOffers(bookingIds) {
+      if(!bookingIds.length) return;
+      try {
+        const {data,error}=await supabaseClient.from("prototype_price_offers")
+          .select("id,booking_id,proposed_by,old_budget,new_budget,status,created_at,responded_at")
+          .in("booking_id",bookingIds).order("created_at",{ascending:true});
+        if(error) throw error;
+        bookingIds.forEach((id)=>priceOffers.set(id,[]));
+        data.forEach((offer)=>priceOffers.get(offer.booking_id)?.push(offer));
+      } catch(error) {
+        console.error("Could not load price offers.",error);
+      }
+    }
+    function priceOfferOptions(booking) {
+      const range=bookingPriceRange(booking.skill,booking.level);
+      if(!range) return "";
+      const options=[];
+      for(let price=range.min;price<=range.max;price+=100) if(price!==booking.budget) options.push(`<option value="${price}">${money(price)}${price>booking.budget?` (+${money(price-booking.budget)})`:` (−${money(booking.budget-price)})`}</option>`);
+      return options.join("");
+    }
+    function renderPriceOfferBar(booking, role) {
+      const offer=openPriceOffer(booking.id);
+      const id=escapeHTML(booking.id);
+      if(role==="client") {
+        if(offer?.status!=="pending") return "";
+        return `<div class="price-offer" role="region" aria-label="Price offer"><strong>💰 ${escapeHTML(booking.freelancerName)} proposes a new price: ${money(offer.old_budget)} → ${money(offer.new_budget)}</strong><p>${booking.rushOrder?"Your rush fee will be recalculated on the new price. ":""}Accept to update the project price, or decline to keep ${money(offer.old_budget)}.</p><div class="workspace-actions"><button class="button small-button" type="button" data-price-offer-action="accept" data-offer-id="${escapeHTML(offer.id)}">Accept ${money(offer.new_budget)}</button><button class="button secondary small-button" type="button" data-price-offer-action="decline" data-offer-id="${escapeHTML(offer.id)}">Decline</button></div></div>`;
+      }
+      if(offer?.status==="pending") {
+        return `<div class="price-offer" role="status"><strong>⏳ Waiting for the client to respond to your offer: ${money(offer.old_budget)} → ${money(offer.new_budget)}</strong><div class="workspace-actions"><button class="workspace-compact-button" type="button" data-price-offer-action="withdraw" data-offer-id="${escapeHTML(offer.id)}">Withdraw offer</button></div></div>`;
+      }
+      if(offer?.status==="declined") {
+        return `<div class="price-offer" role="region" aria-label="Declined price offer"><strong>❌ The client declined your offer of ${money(offer.new_budget)}.</strong><p>Continue the project at the current price of ${money(booking.budget)}, or cancel the booking.</p><div class="workspace-actions"><button class="button small-button" type="button" data-price-offer-action="continue" data-offer-id="${escapeHTML(offer.id)}">Continue at ${money(booking.budget)}</button><button class="button secondary small-button" type="button" data-price-offer-action="cancel" data-offer-id="${escapeHTML(offer.id)}">Cancel booking</button></div></div>`;
+      }
+      if(!canNegotiatePrice(booking)) return "";
+      if(priceOfferFormBookingId===booking.id) {
+        const range=bookingPriceRange(booking.skill,booking.level);
+        return `<div class="price-offer"><form class="price-offer-form" data-price-offer-form="${id}"><div class="field"><label for="price-offer-${id}">New price for ${escapeHTML(booking.skill)} · ${escapeHTML(booking.level)} (${money(range?.min)}–${money(range?.max)})</label><select id="price-offer-${id}" name="price" required><option value="">Current: ${money(booking.budget)}. Choose a new price</option>${priceOfferOptions(booking)}</select></div><button class="button small-button" type="submit">Send offer</button><button class="workspace-compact-button" type="button" data-price-offer-action="close-form" data-booking-id="${id}">Cancel</button></form></div>`;
+      }
+      return `<div class="price-offer"><div class="workspace-actions"><button class="workspace-compact-button" type="button" data-price-offer-action="open-form" data-booking-id="${id}">💰 Propose a different price</button><small class="workspace-muted">Current price: ${money(booking.budget)}. The client sees your offer and can accept or decline.</small></div></div>`;
+    }
+    async function handlePriceOfferAction(button) {
+      const action=button.dataset.priceOfferAction;
+      if(action==="open-form"||action==="close-form") {
+        priceOfferFormBookingId=action==="open-form"?button.dataset.bookingId:"";
+        renderInBackground(activeClientPage==="messages"&&window.location.hash.startsWith("#/dashboard/client")?renderClientPage:renderFreelancerPage);
+        if(action==="open-form") document.getElementById(`price-offer-${button.dataset.bookingId}`)?.focus();
+        return;
+      }
+      const offerId=button.dataset.offerId;
+      const offer=[...priceOffers.values()].flat().find((item)=>item.id===offerId);
+      if(!offer) return;
+      const prompts={
+        accept:`Accept the new price of ${money(offer.new_budget)}? The project price will change from ${money(offer.old_budget)}.`,
+        decline:`Decline the offer of ${money(offer.new_budget)}? The freelancer can continue at ${money(offer.old_budget)} or cancel the booking.`,
+        cancel:"Cancel this booking? This can't be undone, and the client will be notified in chat."
+      };
+      if(prompts[action]&&!window.confirm(prompts[action])) return;
+      button.disabled=true;
+      try {
+        const {data,error}=action==="accept"||action==="decline"
+          ? await supabaseClient.rpc("respond_to_price_offer",{p_offer_id:offerId,p_accept:action==="accept"})
+          : await supabaseClient.rpc("resolve_price_offer",{p_offer_id:offerId,p_action:action});
+        if(error) throw error;
+        if(!data) throw new Error("This offer has already been answered.");
+        await refreshPrototypeMarketplaceData();
+        bookingMessages.delete(offer.booking_id);
+        await loadBookingMessages(offer.booking_id,true);
+        if(window.location.hash.startsWith("#/dashboard/client")) renderClientPage(); else renderFreelancerPage();
+        showFreelancerToast({accept:`Price updated to ${money(offer.new_budget)}.`,decline:"Offer declined. The freelancer has been notified.",withdraw:"Offer withdrawn.",continue:`You'll continue at the current price.`,cancel:"Booking cancelled."}[action]);
+      } catch(error) {
+        console.error(`Could not ${action} the price offer.`,error);
+        showFreelancerToast(`Could not ${action} the offer: ${error.message}`,true);
+        button.disabled=false;
+      }
+    }
+    async function submitPriceOffer(form) {
+      const bookingId=form.dataset.priceOfferForm;
+      const price=Number(new FormData(form).get("price"));
+      const booking=marketplaceState.bookings.find((item)=>item.id===bookingId);
+      if(!booking||!Number.isInteger(price)||!price) {showFreelancerToast("Choose a new price.",true);return;}
+      setFormLoading(form,true,"Sending...");
+      try {
+        const {error}=await supabaseClient.rpc("propose_price_offer",{p_booking_id:bookingId,p_new_budget:price});
+        if(error) throw error;
+        priceOfferFormBookingId="";
+        await loadPriceOffers([bookingId]);
+        bookingMessages.delete(bookingId);
+        await loadBookingMessages(bookingId,true);
+        renderFreelancerPage();
+        showFreelancerToast(`Offer of ${money(price)} sent to the client.`);
+      } catch(error) {
+        console.error("Could not send the price offer.",error);
+        showFreelancerToast(`Offer could not be sent: ${error.message}`,true);
+        setFormLoading(form,false);
+      }
+    }
     const lastMarkedRead = new Map();
     async function loadUnreadCounts() {
       unreadCounts.clear();
@@ -1743,12 +1854,12 @@
         ? booking.clientId===marketplaceClient.id
         : role==="freelancer"&&booking.freelancerId===freelancerId);
       const unread=mine.reduce((total,booking)=>total+(unreadCounts.get(booking.id)||0),0);
-      const pending=mine.filter((booking)=>booking.pendingProjectStatus&&booking.status==="Confirmed").length;
-      const requests=mine.filter((booking)=>booking.status==="Pending").length;
+      const pending=mine.filter((booking)=>(booking.pendingProjectStatus&&booking.status==="Confirmed")||openPriceOffer(booking.id)?.status==="pending").length;
+      const requests=mine.filter((booking)=>booking.status==="Pending"||openPriceOffer(booking.id)?.status==="declined").length;
       setNavBadge("client-messages",role==="client"?unread:0,"unread messages");
-      setNavBadge("client-bookings",role==="client"?pending:0,"status changes to confirm");
+      setNavBadge("client-bookings",role==="client"?pending:0,"items to confirm");
       setNavBadge("freelancer-messages",role==="freelancer"?unread:0,"unread messages");
-      setNavBadge("freelancer-bookings",role==="freelancer"?requests:0,"new booking requests");
+      setNavBadge("freelancer-bookings",role==="freelancer"?requests:0,"bookings that need your action");
     }
     const bookingAttachments = new Map();
     const referenceBucket = "booking-references";
@@ -2075,7 +2186,7 @@
           const other=role==="client"?booking.freelancerName:booking.clientName;
           const unread=booking.id===activeBookingConversationId&&messagesPageOpen()?0:(unreadCounts.get(booking.id)||0);
           return `<button type="button" class="conversation-button${unread?" has-unread":""}" data-booking-conversation-id="${escapeHTML(booking.id)}" aria-current="${booking.id===activeBookingConversationId}"><span class="avatar">${escapeHTML(initials(other))}</span><span><strong>${escapeHTML(booking.title)}</strong><small>${escapeHTML(last?.body||`${other} · ${booking.reference}`)}</small></span>${unread?`<span class="nav-badge" aria-label="${unread} unread message${unread>1?"s":""}">${unread>99?"99+":unread}</span>`:""}</button>`;
-        }).join("")}</aside><section class="conversation-view" aria-label="Project conversation"><div class="conversation-title">${escapeHTML(active?.title||"Choose a project")}${active?` · ${escapeHTML(role==="client"?active.freelancerName:active.clientName)}`:""}</div>${active?renderChatFilesPanel(active):""}<div class="message-list" id="booking-message-list" data-conversation-key="booking:${escapeHTML(active?.id||"")}">${active?(bookingMessages.has(active.id)?messages.map((message)=>`<div class="message-bubble ${message.sender_id===currentAuthProfile?.id?"mine":""}">${linkifyMessage(message.body)}${renderMessageFiles(message.id,active.id)}<small>${escapeHTML(new Date(message.created_at).toLocaleString())}</small></div>`).join("")||'<div class="empty-panel">No messages yet. Start the project conversation here.</div>':'<div class="empty-panel">Loading messages…</div>'):'<div class="empty-panel">Choose a project conversation.</div>'}</div>${active&&active.status!=="Declined"&&active.status!=="Cancelled"?`<div class="chat-compose"><ul class="chat-pending" id="chat-pending-files" aria-live="polite">${(chatPendingFiles.get(active.id)||[]).map((file,index)=>`<li>${escapeHTML(file.name)} <small>${formatBytes(file.size)}</small><button type="button" data-remove-chat-file="${index}" data-booking-id="${escapeHTML(active.id)}" aria-label="Remove ${escapeHTML(file.name)}">×</button></li>`).join("")}</ul><form class="message-form" data-booking-message-form="${escapeHTML(active.id)}">${role==="client"||["Confirmed","Completed"].includes(active.status)?`<label class="chat-attach" for="chat-file-input" title="Attach files"><span aria-hidden="true">📎</span><span class="sr-only">Attach files</span><input class="sr-only" id="chat-file-input" type="file" multiple accept="${escapeHTML(bookingFileRules(active.skill).extensions.map((ext)=>`.${ext}`).join(","))}" data-chat-file-input="${escapeHTML(active.id)}"></label>`:""}<label class="sr-only" for="booking-message-input">Write a project message</label><input id="booking-message-input" name="message" maxlength="2000" placeholder="Write a project update…"><button class="button small-button" type="submit">Send</button></form>${renderChatFileHint(active)}</div>`:""}</section></div>`:'<div class="workspace-empty">No project conversations yet. Messages appear here after you request or receive a booking.</div>'}`;
+        }).join("")}</aside><section class="conversation-view" aria-label="Project conversation"><div class="conversation-title">${escapeHTML(active?.title||"Choose a project")}${active?` · ${escapeHTML(role==="client"?active.freelancerName:active.clientName)}`:""}</div>${active?renderChatFilesPanel(active)+renderPriceOfferBar(active,role):""}<div class="message-list" id="booking-message-list" data-conversation-key="booking:${escapeHTML(active?.id||"")}">${active?(bookingMessages.has(active.id)?messages.map((message)=>`<div class="message-bubble ${message.sender_id===currentAuthProfile?.id?"mine":""}">${linkifyMessage(message.body)}${renderMessageFiles(message.id,active.id)}<small>${escapeHTML(new Date(message.created_at).toLocaleString())}</small></div>`).join("")||'<div class="empty-panel">No messages yet. Start the project conversation here.</div>':'<div class="empty-panel">Loading messages…</div>'):'<div class="empty-panel">Choose a project conversation.</div>'}</div>${active&&active.status!=="Declined"&&active.status!=="Cancelled"?`<div class="chat-compose"><ul class="chat-pending" id="chat-pending-files" aria-live="polite">${(chatPendingFiles.get(active.id)||[]).map((file,index)=>`<li>${escapeHTML(file.name)} <small>${formatBytes(file.size)}</small><button type="button" data-remove-chat-file="${index}" data-booking-id="${escapeHTML(active.id)}" aria-label="Remove ${escapeHTML(file.name)}">×</button></li>`).join("")}</ul><form class="message-form" data-booking-message-form="${escapeHTML(active.id)}">${role==="client"||["Confirmed","Completed"].includes(active.status)?`<label class="chat-attach" for="chat-file-input" title="Attach files"><span aria-hidden="true">📎</span><span class="sr-only">Attach files</span><input class="sr-only" id="chat-file-input" type="file" multiple accept="${escapeHTML(bookingFileRules(active.skill).extensions.map((ext)=>`.${ext}`).join(","))}" data-chat-file-input="${escapeHTML(active.id)}"></label>`:""}<label class="sr-only" for="booking-message-input">Write a project message</label><input id="booking-message-input" name="message" maxlength="2000" placeholder="Write a project update…"><button class="button small-button" type="submit">Send</button></form>${renderChatFileHint(active)}</div>`:""}</section></div>`:'<div class="workspace-empty">No project conversations yet. Messages appear here after you request or receive a booking.</div>'}`;
     }
     function companyReviewBookings(role) {
       return marketplaceState.bookings
@@ -2168,7 +2279,10 @@
           if(error) throw error;
           const previous=bookingMessages.get(bookingId);
           const changed=!previous||previous.length!==data.length||previous.at(-1)?.id!==data.at(-1)?.id;
-          if(changed) await loadAttachmentsForBooking(bookingId).catch((loadError)=>console.error("Could not load project files.",loadError));
+          if(changed) await Promise.all([
+            loadAttachmentsForBooking(bookingId).catch((loadError)=>console.error("Could not load project files.",loadError)),
+            loadPriceOffers([bookingId])
+          ]);
           bookingMessages.set(bookingId,data);
           if(changed&&activeBookingConversationId===bookingId) {
             if(activeClientPage==="messages") renderInBackground(renderClientPage);
@@ -2327,7 +2441,8 @@
         bookings=data.map(mapPrototypeBooking);
       }
       marketplaceState.bookings=bookings;
-      await Promise.all([loadBookingRatings(bookings),loadBookingAttachments(bookings),loadUnreadCounts()]);
+      priceOffers.clear();
+      await Promise.all([loadBookingRatings(bookings),loadBookingAttachments(bookings),loadUnreadCounts(),loadPriceOffers(bookings.map((booking)=>booking.id))]);
       marketplaceClient={
         id:currentAuthProfile?.id||"",name:currentAuthProfile?.full_name||"Client",
         business:currentAuthProfile?.business_name||"",email:currentAuthProfile?.email||"",
@@ -3657,6 +3772,7 @@
             ? `<p class="workspace-muted">This request was ${escapeHTML(booking.status.toLowerCase())}.</p>`
             : `${renderOrderTracker(booking)}<div class="client-payment-summary"><strong>Test escrow:</strong> ${escapeHTML(booking.paymentStatus)}. No real money is charged or transferred.</div>
               ${booking.paymentStatus==="Unpaid"&&booking.status==="Confirmed"?`<div class="workspace-actions"><button class="workspace-compact-button" type="button" data-client-action="fund-test-escrow" data-id="${escapeHTML(booking.id)}">Fund test escrow · ${money(bookingTotal(booking))}</button></div>`:""}
+              ${openPriceOffer(booking.id)?.status==="pending"?`<div class="status-confirm"><strong>💰 ${escapeHTML(booking.freelancerName)} proposes a new price: ${money(openPriceOffer(booking.id).old_budget)} → ${money(openPriceOffer(booking.id).new_budget)}</strong><div class="workspace-actions"><button class="button small-button" type="button" data-price-offer-action="accept" data-offer-id="${escapeHTML(openPriceOffer(booking.id).id)}">Accept</button><button class="button secondary small-button" type="button" data-price-offer-action="decline" data-offer-id="${escapeHTML(openPriceOffer(booking.id).id)}">Decline</button><button class="workspace-compact-button" type="button" data-client-action="open-messages" data-id="${escapeHTML(booking.id)}">Discuss in chat</button></div></div>`:""}
               ${booking.pendingProjectStatus&&booking.status==="Confirmed"?`<div class="status-confirm" role="region" aria-label="Status change to confirm"><strong>🔔 ${escapeHTML(booking.freelancerName)} marked this project as “${escapeHTML(booking.pendingProjectStatus)}”.</strong><p>Confirm only if this matches what you've seen. ${booking.pendingProjectStatus==="Submitted"?"Check that you received the delivery before confirming.":"“Submitted for Review” means the work was sent to SugboSkills for company review."}</p><div class="workspace-actions"><button class="button" type="button" data-client-action="confirm-status" data-id="${escapeHTML(booking.id)}">Confirm</button></div><details><summary>Dispute this change</summary><form data-status-dispute-form="${escapeHTML(booking.id)}"><label for="dispute-note-${escapeHTML(booking.id)}">Tell the freelancer what's wrong</label><textarea id="dispute-note-${escapeHTML(booking.id)}" name="note" maxlength="500" required></textarea><button class="button secondary small-button" type="submit">Send dispute</button></form></details></div>`:""}
               ${booking.paymentStatus==="Held (Test)"&&booking.projectStatus==="Submitted"?`<div class="workspace-actions"><button class="button" type="button" data-client-action="release-test-payment" data-id="${escapeHTML(booking.id)}">Approve delivery &amp; release test payment</button></div>`:""}
               ${booking.paymentStatus==="Released (Test)"?'<p class="project-success">Project successful — your delivery was approved, the test payment was released, and the project was added to the freelancer’s portfolio.</p>'+renderBookingRating(booking,"client"):""}
@@ -4257,6 +4373,17 @@
       const action=event.target.closest("[data-account-action]");
       if(action) handleAdminAccountAction(action);
     });
+    document.addEventListener("click",(event)=>{
+      const offerButton=event.target.closest("[data-price-offer-action]");
+      if(offerButton) {event.preventDefault();void handlePriceOfferAction(offerButton);}
+    });
+    document.addEventListener("submit",(event)=>{
+      const form=event.target.closest?.("[data-price-offer-form]");
+      if(!form) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      void submitPriceOffer(form);
+    },true);
     document.addEventListener("click",(event)=>{
       const brand=event.target.closest("[data-brand-home]");
       if(!brand||!currentAuthProfile) return;
