@@ -471,6 +471,34 @@
     .rush-fee-panel small { display:block; }
     .rush-total { display:block; margin-top:.35rem; color:#21432d; font-weight:750; }
     .rush-badge { display:inline-block; margin-left:.35rem; padding:.1rem .45rem; border-radius:999px; background:#fbe9c8; color:#8a5a12; font-size:.68em; font-weight:750; vertical-align:middle; }
+    .nav-badge { display:inline-grid; min-width:18px; height:18px; margin-left:auto; place-items:center; padding:0 .3rem; border-radius:999px; background:#c0392b; color:#fff; font-size:.6rem; font-weight:800; line-height:1; }
+    .nav-badge[hidden] { display:none; }
+    .conversation-button { position:relative; }
+    .conversation-button .nav-badge { flex:0 0 auto; margin-left:auto; }
+    .conversation-button.has-unread strong { color:#1b3a26; }
+    .conversation-button.has-unread small { color:#3d4f42; font-weight:650; }
+    .status-confirm { margin:.75rem 0; padding:.75rem .8rem; border:1px solid #f0c98a; border-radius:9px; background:#fff8ec; font-size:.74rem; }
+    .status-confirm strong { color:#7a4b0c; }
+    .status-confirm textarea { width:100%; min-height:60px; margin:.4rem 0; }
+    .status-confirm details summary { cursor:pointer; color:#8a3b2f; font-weight:700; }
+    .status-pending-note { margin:.4rem 0; padding:.5rem .6rem; border-radius:8px; background:#fff8ec; color:#7a4b0c; font-size:.7rem; }
+    .brand-home { color:inherit; text-decoration:none; cursor:pointer; }
+    .chat-attach { display:inline-flex; align-items:center; justify-content:center; min-width:38px; border:1px solid #dfe6e0; border-radius:8px; background:#fff; cursor:pointer; font-size:1rem; }
+    .chat-attach:focus-within { outline:2px solid #43855a; outline-offset:1px; }
+    .chat-compose { border-top:1px solid #edf1ed; }
+    .chat-compose .message-form { border-top:0; }
+    .chat-pending { display:flex; flex-wrap:wrap; gap:.35rem; margin:0; padding:.45rem .6rem 0; list-style:none; }
+    .chat-pending:empty { display:none; }
+    .chat-pending li { display:inline-flex; align-items:center; gap:.35rem; padding:.2rem .45rem; border:1px solid #dce4dd; border-radius:999px; background:#f6f9f6; font-size:.66rem; }
+    .chat-pending button { border:0; background:transparent; color:#8a3b2f; font-weight:750; cursor:pointer; }
+    .chat-hint { margin:0; padding:0 .6rem .5rem; color:#64736a; font-size:.62rem; }
+    .chat-files { margin:0; padding:.45rem .7rem; border-bottom:1px solid #edf1ed; font-size:.7rem; }
+    .chat-files summary { cursor:pointer; font-weight:750; color:#21432d; }
+    .chat-files .reference-file-list { margin-top:.4rem; }
+    .message-files { display:grid; gap:.3rem; margin:.35rem 0 .1rem; }
+    .message-file { display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.35rem .5rem; border-radius:7px; background:rgba(255,255,255,.75); }
+    .message-file span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .message-bubble a { color:#205d37; text-decoration:underline; overflow-wrap:anywhere; }
     .reference-files { margin:.6rem 0; }
     .reference-files h4 { margin:0 0 .3rem; font-size:.72rem; color:#46564b; }
     .reference-file-list { display:grid; gap:.35rem; margin:0; padding:0; list-style:none; }
@@ -502,19 +530,25 @@
     .review-score { display:flex; align-items:center; gap:.6rem; }.review-score strong { color:#21432d; font-size:1.8rem; }.stars { color:#d49a3d; letter-spacing:.08em; }
     .rating-bar { display:grid; grid-template-columns:30px 1fr 20px; align-items:center; gap:.4rem; margin:.45rem 0; color:#768178; font-size:.64rem; }
     .rating-track { height:6px; overflow:hidden; border-radius:8px; background:#edf0ed; }.rating-track span { display:block; height:100%; background:#dba74f; }
-    .conversation-layout { display:grid; min-height:420px; grid-template-columns:220px minmax(0,1fr); overflow:hidden; border:1px solid var(--line); border-radius:12px; background:#fff; }
-    .conversation-list { border-right:1px solid var(--line); }.conversation-list h3 { margin:0; padding:.8rem; border-bottom:1px solid #edf1ed; font-size:.8rem; }
+    .conversation-layout { display:grid; height:clamp(460px, calc(100vh - 230px), 760px); grid-template-columns:240px minmax(0,1fr); overflow:hidden; border:1px solid var(--line); border-radius:12px; background:#fff; }
+    .conversation-list { min-height:0; overflow-y:auto; border-right:1px solid var(--line); }
+    .conversation-list h3 { position:sticky; top:0; z-index:1; background:#fff; }.conversation-list h3 { margin:0; padding:.8rem; border-bottom:1px solid #edf1ed; font-size:.8rem; }
     .conversation-button { display:flex; width:100%; align-items:center; gap:.5rem; padding:.65rem; border:0; border-bottom:1px solid #f0f2f0; background:#fff; text-align:left; cursor:pointer; }
     .conversation-button:hover,.conversation-button[aria-current="true"] { background:#f3f8f3; }
     .conversation-button strong { display:block; color:#394b3d; font-size:.68rem; }.conversation-button small { display:block; max-width:130px; overflow:hidden; color:#859087; font-size:.6rem; text-overflow:ellipsis; white-space:nowrap; }
-    .conversation-view { display:flex; min-width:0; flex-direction:column; }.conversation-title { padding:.8rem; border-bottom:1px solid #edf1ed; color:#334738; font-size:.74rem; font-weight:750; }
+    .conversation-view { display:flex; min-width:0; min-height:0; flex-direction:column; }.conversation-title { padding:.8rem; border-bottom:1px solid #edf1ed; color:#334738; font-size:.74rem; font-weight:750; }
     .message-channel-tabs { display:flex; flex-wrap:wrap; gap:.4rem; margin:.4rem 0 .75rem; }
     .message-channel-tabs button[aria-current="page"] { border-color:#a9cbb1; background:#eaf3ec; color:#205d37; }
     .review-conversation-list { max-height:420px; overflow:auto; }
     .review-conversation-list .conversation-button { min-width:0; }
     .review-conversation-list .workspace-status { flex:0 0 auto; }
     .review-thread-note { margin:0; padding:.65rem .8rem; border-bottom:1px solid #edf1ed; background:#fbfdfb; color:#748178; font-size:.64rem; }
-    .message-list { display:flex; flex:1; flex-direction:column; gap:.55rem; overflow-y:auto; max-height:330px; padding:.8rem; }
+    .message-list { display:flex; flex:1 1 auto; min-height:0; flex-direction:column; gap:.55rem; overflow-y:auto; overscroll-behavior:contain; padding:.8rem; }
+    .message-bubble { overflow-wrap:anywhere; }
+    .chat-files { flex:0 0 auto; max-height:35%; overflow-y:auto; }
+    .chat-compose { flex:0 0 auto; }
+    .message-file { flex-wrap:wrap; }
+    .message-file span { min-width:0; flex:1 1 140px; }
     .message-bubble { max-width:80%; align-self:flex-start; padding:.55rem .65rem; border-radius:11px 11px 11px 3px; background:#f0f4f0; color:#45554a; font-size:.69rem; }
     .message-bubble.mine { align-self:flex-end; border-radius:11px 11px 3px 11px; background:#e5f1e7; color:#285838; }
     .message-bubble small { display:block; margin-top:.2rem; color:#86938a; font-size:.55rem; text-align:right; }
@@ -599,9 +633,14 @@
       .conversation-button { width:min(78vw,240px); min-height:64px; }
       .conversation-button > span:not(.avatar) { min-width:0; flex:1; }
       .conversation-button strong,.conversation-button small { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-      .conversation-view { min-height:360px; }
+      .conversation-layout { height:auto; }
+      .conversation-list { overflow-y:hidden; }
+      .conversation-list h3 { position:static; }
+      .conversation-view { min-height:0; }
       .conversation-title,.review-thread-note { overflow-wrap:anywhere; }
-      .message-list { min-height:220px; max-height:48vh; }
+      .message-list { height:clamp(260px, 58dvh, 560px); flex:0 0 auto; }
+      .chat-attach { min-width:44px; min-height:44px; }
+      .chat-files { max-height:30vh; }
       .message-bubble { max-width:90%; overflow-wrap:anywhere; }
       .message-form { align-items:center; padding:.55rem; }
       .message-form input { min-height:44px; font-size:16px; }
@@ -631,7 +670,7 @@
 <body>
   <header class="site-header">
     <div class="brand-row">
-      <a class="brand-lockup" href="#/" aria-label="SugboSkills home">
+      <a class="brand-lockup" href="#/" aria-label="SugboSkills home" data-brand-home>
         <span class="brand-mark" aria-hidden="true">S</span>
         <span>
           <span class="brand">SugboSkills</span>
@@ -916,14 +955,14 @@
     <section class="screen" id="dashboard" aria-labelledby="dashboard-title">
       <div class="freelancer-workspace">
         <aside class="freelancer-sidebar" aria-label="Freelancer dashboard sidebar">
-          <div class="sidebar-brand"><span class="sidebar-brand-mark" aria-hidden="true">S</span><span><strong>SugboSkills</strong><small>Freelancer workspace</small></span></div>
+          <a class="sidebar-brand brand-home" href="#/dashboard/freelancer" data-brand-home aria-label="SugboSkills freelancer dashboard"><span class="sidebar-brand-mark" aria-hidden="true">S</span><span><strong>SugboSkills</strong><small>Freelancer workspace</small></span></a>
           <p class="sidebar-label">Workspace</p>
           <nav class="freelancer-menu" aria-label="Freelancer dashboard">
             <button type="button" data-freelancer-page="overview" aria-current="page"><span aria-hidden="true">⌂</span>Overview</button>
-            <button type="button" data-freelancer-page="my-gigs"><span aria-hidden="true">◷</span>My Bookings</button>
+            <button type="button" data-freelancer-page="my-gigs"><span aria-hidden="true">◷</span>My Bookings<span class="nav-badge" data-nav-badge="freelancer-bookings" hidden></span></button>
             <button type="button" data-freelancer-page="portfolio"><span aria-hidden="true">▧</span>My Portfolio</button>
             <button type="button" data-freelancer-page="reviews"><span aria-hidden="true">☆</span>Ratings &amp; Reviews</button>
-            <button type="button" data-freelancer-page="messages"><span aria-hidden="true">✉</span>Messages</button>
+            <button type="button" data-freelancer-page="messages"><span aria-hidden="true">✉</span>Messages<span class="nav-badge" data-nav-badge="freelancer-messages" hidden></span></button>
             <button type="button" data-freelancer-page="profile"><span aria-hidden="true">◉</span>My Profile</button>
           </nav>
           <div class="sidebar-bottom">
@@ -946,13 +985,13 @@
       <h2 class="sr-only" id="client-dashboard-title">Client Dashboard</h2>
       <div class="workspace-shell">
         <aside class="workspace-sidebar" aria-label="Client dashboard sidebar">
-          <div class="workspace-brand"><span class="workspace-brand-mark">S</span><span><strong>SugboSkills</strong><small>Client workspace</small></span></div>
+          <a class="workspace-brand brand-home" href="#/dashboard/client" data-brand-home aria-label="SugboSkills client dashboard"><span class="workspace-brand-mark">S</span><span><strong>SugboSkills</strong><small>Client workspace</small></span></a>
           <nav class="workspace-nav" aria-label="Client dashboard">
             <button type="button" data-client-page="overview" aria-current="page">⌂ Overview</button>
             <button type="button" data-client-page="book">＋ Book a Project</button>
             <button type="button" data-client-page="browse-freelancers">👥 Browse Freelancers</button>
-            <button type="button" data-client-page="bookings">▤ My Bookings</button>
-            <button type="button" data-client-page="messages">✉ Messages</button>
+            <button type="button" data-client-page="bookings">▤ My Bookings<span class="nav-badge" data-nav-badge="client-bookings" hidden></span></button>
+            <button type="button" data-client-page="messages">✉ Messages<span class="nav-badge" data-nav-badge="client-messages" hidden></span></button>
             <button type="button" data-client-page="announcements">◉ Announcements</button>
             <button type="button" data-client-page="complaints">⚑ Report an Issue</button>
           </nav>
@@ -969,7 +1008,7 @@
       <h2 class="sr-only" id="admin-dashboard-title">Admin Dashboard</h2>
       <div class="workspace-shell">
         <aside class="workspace-sidebar" aria-label="Admin dashboard sidebar">
-          <div class="workspace-brand"><span class="workspace-brand-mark">S</span><span><strong>SugboSkills</strong><small>Marketplace admin · Demo</small></span></div>
+          <a class="workspace-brand brand-home" href="#/dashboard/admin" data-brand-home aria-label="SugboSkills admin dashboard"><span class="workspace-brand-mark">S</span><span><strong>SugboSkills</strong><small>Marketplace admin · Demo</small></span></a>
           <nav class="workspace-nav" aria-label="Admin dashboard">
             <button type="button" data-admin-page="overview" aria-current="page">⌂ Overview</button>
             <button type="button" data-admin-page="freelancers">♙ Freelancer Management</button>
@@ -1229,6 +1268,23 @@
       renderFreelancerPage();
     }
 
+    // Re-rendering a dashboard rebuilds the chat, which would reset its scroll to
+    // the top. Keep the reader's place: stay pinned to the newest message when
+    // they were at the bottom (or just opened the conversation), otherwise
+    // restore where they were reading.
+    function renderKeepingChatScroll(container, render) {
+      const previous=container.querySelector(".message-list[data-conversation-key]");
+      const saved=previous?{
+        key:previous.dataset.conversationKey,
+        top:previous.scrollTop,
+        atBottom:previous.scrollHeight-previous.scrollTop-previous.clientHeight<48
+      }:null;
+      render();
+      const list=container.querySelector(".message-list[data-conversation-key]");
+      if(!list) return;
+      if(saved&&saved.key===list.dataset.conversationKey&&!saved.atBottom) list.scrollTop=saved.top;
+      else list.scrollTop=list.scrollHeight;
+    }
     const dashboardContainerIds = ["client-page-content","freelancer-page-content","admin-page-content"];
     function dashboardViewKey() {
       return `${window.location.hash}|${activeClientPage}|${activeFreelancerPage}|${activeAdminPage}`;
@@ -1643,6 +1699,57 @@
     const bookingMessageLoads = new Map();
     const companyReviewMessages = new Map();
     const bookingRatings = new Map();
+    const unreadCounts = new Map();
+    const lastMarkedRead = new Map();
+    async function loadUnreadCounts() {
+      unreadCounts.clear();
+      if(!supabaseClient||!currentAuthProfile||!["client","freelancer"].includes(currentAuthProfile.role)) return;
+      try {
+        const {data,error}=await supabaseClient.rpc("get_unread_message_counts");
+        if(error) throw error;
+        (data||[]).forEach((row)=>{ if(row.unread>0) unreadCounts.set(row.booking_id,row.unread); });
+      } catch(error) {
+        console.error("Could not load unread message counts.",error);
+      }
+    }
+    function messagesPageOpen() {
+      const route=window.location.hash;
+      return !document.hidden&&((route.startsWith("#/dashboard/client")&&activeClientPage==="messages")
+        ||(route.startsWith("#/dashboard/freelancer")&&activeFreelancerPage==="messages"&&activeFreelancerMessageChannel==="client"));
+    }
+    // Mark the open conversation as read (at most once per new message).
+    function markConversationRead(bookingId) {
+      if(!bookingId||!messagesPageOpen()) return;
+      const latest=(bookingMessages.get(bookingId)||[]).at(-1)?.id||"none";
+      if(lastMarkedRead.get(bookingId)===latest&&!unreadCounts.has(bookingId)) return;
+      lastMarkedRead.set(bookingId,latest);
+      unreadCounts.delete(bookingId);
+      updateNavBadges();
+      void supabaseClient.rpc("mark_booking_messages_read",{p_booking_id:bookingId}).then(({error})=>{
+        if(error) console.error("Could not mark messages as read.",error);
+      });
+    }
+    function setNavBadge(name, count, label) {
+      document.querySelectorAll(`[data-nav-badge="${name}"]`).forEach((badge)=>{
+        badge.hidden=!count;
+        badge.textContent=count>99?"99+":String(count||"");
+        badge.setAttribute("aria-label",count?`${count} ${label}`:"");
+      });
+    }
+    function updateNavBadges() {
+      const role=currentAuthProfile?.role;
+      const freelancerId=role==="freelancer"?currentFreelancerAccount()?.rosterId:null;
+      const mine=marketplaceState.bookings.filter((booking)=>role==="client"
+        ? booking.clientId===marketplaceClient.id
+        : role==="freelancer"&&booking.freelancerId===freelancerId);
+      const unread=mine.reduce((total,booking)=>total+(unreadCounts.get(booking.id)||0),0);
+      const pending=mine.filter((booking)=>booking.pendingProjectStatus&&booking.status==="Confirmed").length;
+      const requests=mine.filter((booking)=>booking.status==="Pending").length;
+      setNavBadge("client-messages",role==="client"?unread:0,"unread messages");
+      setNavBadge("client-bookings",role==="client"?pending:0,"status changes to confirm");
+      setNavBadge("freelancer-messages",role==="freelancer"?unread:0,"unread messages");
+      setNavBadge("freelancer-bookings",role==="freelancer"?requests:0,"new booking requests");
+    }
     const bookingAttachments = new Map();
     const referenceBucket = "booking-references";
     const referenceFileTypes = { "application/pdf":"pdf", "image/png":"png", "image/jpeg":"jpg" };
@@ -1676,13 +1783,106 @@
       list.innerHTML=clientBookingFiles.map((file,index)=>`<li><span>${escapeHTML(file.name)} <small>· ${formatBytes(file.size)}</small></span><button class="workspace-compact-button" type="button" data-client-action="remove-reference" data-index="${index}" aria-label="Remove ${escapeHTML(file.name)}">Remove</button></li>`).join("");
       input.disabled=clientBookingFiles.length>=maxReferenceFiles;
     }
+    // File types allowed in project chat, by the booking's skill.
+    const chatBaseExtensions = ["pdf","png","jpg","jpeg","docx"];
+    const chatSkillExtensions = {
+      "Graphic Design":["svg","ai","eps","psd","webp"],
+      "Photo Editing":["webp","tif","tiff"],
+      "CAD and 3d Modelling":["dwg","dxf","stl","obj","step","stp","iges","igs","skp","fbx","3mf"]
+    };
+    const maxBookingFiles = 20;
+    const chatPendingFiles = new Map();
+    function bookingFileRules(skill) {
+      const normalized=normalizeMarketplaceSkill(skill);
+      const extra=chatSkillExtensions[normalized]||[];
+      return {extensions:[...chatBaseExtensions,...extra],maxBytes:extra.length?25*1024*1024:10*1024*1024};
+    }
+    function fileExtension(name) {
+      const match=String(name).toLowerCase().match(/\.([a-z0-9]+)$/);
+      return match?match[1]:"";
+    }
+    function uploadContentType(extension) {
+      return {pdf:"application/pdf",png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",webp:"image/webp",
+        docx:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}[extension]||"application/octet-stream";
+    }
+    function linkifyMessage(text) {
+      return escapeHTML(text).replace(/https?:\/\/(?:(?!&quot;|&#39;)[^\s<])+/g,(url)=>{
+        const trimmed=url.replace(/[.,!?)\]]+$/,"");
+        return `<a href="${trimmed}" target="_blank" rel="noopener noreferrer nofollow">${trimmed}</a>${url.slice(trimmed.length)}`;
+      });
+    }
+    function fileIcon(file) {
+      return /^image\//.test(file.content_type)?"🖼️":file.content_type==="application/pdf"?"📄":"📎";
+    }
+    function renderChatPendingFiles(bookingId) {
+      const list=document.getElementById("chat-pending-files");
+      if(!list) return;
+      const files=chatPendingFiles.get(bookingId)||[];
+      list.innerHTML=files.map((file,index)=>`<li>${escapeHTML(file.name)} <small>${formatBytes(file.size)}</small><button type="button" data-remove-chat-file="${index}" data-booking-id="${escapeHTML(bookingId)}" aria-label="Remove ${escapeHTML(file.name)}">×</button></li>`).join("");
+    }
+    function addChatFiles(booking, fileList) {
+      const rules=bookingFileRules(booking.skill);
+      const pending=chatPendingFiles.get(booking.id)||[];
+      const room=maxBookingFiles-(bookingAttachments.get(booking.id)||[]).length-pending.length;
+      const problems=[];
+      for(const file of fileList) {
+        if(pending.length>=5) {problems.push("Send up to 5 files at a time.");break;}
+        if(room-pending.length<=0) {problems.push(`This project has reached its ${maxBookingFiles}-file limit.`);break;}
+        if(!rules.extensions.includes(fileExtension(file.name))) {problems.push(`${file.name} isn't an allowed file type for ${booking.skill}.`);continue;}
+        if(file.size>rules.maxBytes) {problems.push(`${file.name} is larger than ${formatBytes(rules.maxBytes)}.`);continue;}
+        if(file.size===0) {problems.push(`${file.name} is empty.`);continue;}
+        pending.push(file);
+      }
+      chatPendingFiles.set(booking.id,pending);
+      if(problems.length) showFreelancerToast(problems.join(" "),true);
+      renderChatPendingFiles(booking.id);
+    }
+    function renderChatFileHint(booking) {
+      const rules=bookingFileRules(booking.skill);
+      const normalized=normalizeMarketplaceSkill(booking.skill);
+      const types=rules.extensions.map((ext)=>ext.toUpperCase()).join(", ");
+      const video=normalized==="Video Editing"?" Videos are too large for chat: upload them to Google Drive (or similar), set sharing to “Anyone with the link”, and paste the link here.":"";
+      return `<p class="chat-hint">📎 ${escapeHTML(types)} · up to ${formatBytes(rules.maxBytes)} each.${escapeHTML(video)}</p>`;
+    }
+    async function loadAttachmentsForBooking(bookingId) {
+      const {data,error}=await supabaseClient.from("prototype_booking_attachments")
+        .select("id,booking_id,message_id,uploaded_by,storage_path,file_name,content_type,size_bytes,created_at")
+        .eq("booking_id",bookingId).order("created_at",{ascending:true});
+      if(error) throw error;
+      bookingAttachments.set(bookingId,data);
+    }
+    function renderMessageFiles(messageId, bookingId) {
+      const files=(bookingAttachments.get(bookingId)||[]).filter((file)=>file.message_id===messageId);
+      if(!files.length) return "";
+      return `<div class="message-files">${files.map((file)=>`<div class="message-file"><span>${fileIcon(file)} ${escapeHTML(file.file_name)} <small>${formatBytes(file.size_bytes)}</small></span><button class="workspace-compact-button" type="button" data-open-attachment="${escapeHTML(file.id)}">${inlineViewable(file)?"View":"Download"}</button></div>`).join("")}</div>`;
+    }
+    function inlineViewable(file) {
+      return ["application/pdf","image/png","image/jpeg","image/webp"].includes(file.content_type);
+    }
+    function renderChatFilesPanel(booking) {
+      const files=bookingAttachments.get(booking.id)||[];
+      if(!files.length) return "";
+      return `<details class="chat-files"><summary>Project files (${files.length})</summary><ul class="reference-file-list">${files.map((file)=>`<li><span>${fileIcon(file)} ${escapeHTML(file.file_name)} <small>· ${formatBytes(file.size_bytes)} · ${file.message_id?"chat":"reference"}</small></span><button class="workspace-compact-button" type="button" data-open-attachment="${escapeHTML(file.id)}">${inlineViewable(file)?"View":"Download"}</button></li>`).join("")}</ul></details>`;
+    }
+    async function uploadChatFile(bookingId, file, messageId) {
+      const extension=fileExtension(file.name);
+      const contentType=uploadContentType(extension);
+      const path=`${bookingId}/${crypto.randomUUID()}.${extension}`;
+      const {error:uploadError}=await supabaseClient.storage.from(referenceBucket).upload(path,file,{contentType,upsert:false});
+      if(uploadError) throw uploadError;
+      const {error:recordError}=await supabaseClient.from("prototype_booking_attachments").insert({
+        booking_id:bookingId,message_id:messageId,uploaded_by:currentAuthProfile.id,storage_path:path,
+        file_name:String(file.name).slice(0,200),content_type:contentType,size_bytes:file.size
+      });
+      if(recordError) throw recordError;
+    }
     async function loadBookingAttachments(bookings) {
       bookingAttachments.clear();
       const ids=bookings.map((booking)=>booking.id);
       if(!ids.length) return;
       try {
         const {data,error}=await supabaseClient.from("prototype_booking_attachments")
-          .select("id,booking_id,storage_path,file_name,content_type,size_bytes,created_at")
+          .select("id,booking_id,message_id,uploaded_by,storage_path,file_name,content_type,size_bytes,created_at")
           .in("booking_id",ids).order("created_at",{ascending:true});
         if(error) throw error;
         data.forEach((file)=>{
@@ -1694,7 +1894,7 @@
       }
     }
     function renderBookingReferences(booking) {
-      const files=bookingAttachments.get(booking.id)||[];
+      const files=(bookingAttachments.get(booking.id)||[]).filter((file)=>!file.message_id);
       if(!files.length) return "";
       return `<div class="reference-files"><h4>Reference files from the client</h4><ul class="reference-file-list">${files.map((file)=>`<li><span>${file.content_type==="application/pdf"?"📄":"🖼️"} ${escapeHTML(file.file_name)} <small>· ${formatBytes(file.size_bytes)}</small></span><button class="workspace-compact-button" type="button" data-open-attachment="${escapeHTML(file.id)}">View</button></li>`).join("")}</ul></div>`;
     }
@@ -1704,7 +1904,7 @@
       // Open the tab right away (inside the click) so popup blockers allow it.
       const tab=window.open("about:blank","_blank");
       try {
-        const {data,error}=await supabaseClient.storage.from(referenceBucket).createSignedUrl(file.storage_path,300);
+        const {data,error}=await supabaseClient.storage.from(referenceBucket).createSignedUrl(file.storage_path,300,inlineViewable(file)?undefined:{download:file.file_name});
         if(error) throw error;
         if(tab) {tab.opener=null;tab.location.href=data.signedUrl;}
         else window.location.assign(data.signedUrl);
@@ -1717,7 +1917,7 @@
     async function addReferencesToBooking(bookingId, files) {
       const booking=marketplaceState.bookings.find((item)=>item.id===bookingId&&item.clientId===marketplaceClient.id);
       if(!booking||!files.length) return;
-      const room=maxReferenceFiles-(bookingAttachments.get(bookingId)||[]).length;
+      const room=maxReferenceFiles-(bookingAttachments.get(bookingId)||[]).filter((file)=>!file.message_id).length;
       const problems=[];
       const accepted=[];
       for(const file of files) {
@@ -1815,7 +2015,7 @@
         freelancerName:getRosterProfile(row.freelancer_id)?.name||"Freelancer",
         title:row.title,description:row.description,requirements:row.requirements,
         skill:normalizeMarketplaceSkill(row.skill),level:row.level,date:row.booking_date,
-        deadline:row.deadline,budget:row.budget,rushOrder:Boolean(row.rush_order),rushFee:Number(row.rush_fee||0),platformFee:0,status:row.status,
+        deadline:row.deadline,budget:row.budget,rushOrder:Boolean(row.rush_order),rushFee:Number(row.rush_fee||0),pendingProjectStatus:row.pending_project_status||null,pendingStatusRequestedAt:row.pending_status_requested_at||null,platformFee:0,status:row.status,
         projectStatus:row.project_status,paymentStatus:row.payment_status||"Unpaid",
         paymentReleasedAt:row.payment_released_at||null,
         createdAt:String(row.created_at||"").slice(0,10),sample:false
@@ -1867,13 +2067,15 @@
       if(!bookings.some((booking)=>booking.id===activeBookingConversationId)) activeBookingConversationId=bookings[0]?.id||"";
       const active=bookings.find((booking)=>booking.id===activeBookingConversationId);
       if(active&&!bookingMessages.has(active.id)) void loadBookingMessages(active.id);
+      else if(active) queueMicrotask(()=>markConversationRead(active.id));
       const messages=active?bookingMessages.get(active.id)||[]:[];
-      return `${workspaceHeading("Project messages","Coordinate delivery and updates with the other participant. Send your project files through Gmail separately, then confirm here.",'')}${bookings.length?`
+      return `${workspaceHeading("Project messages","Coordinate updates and share files with the other participant. For large files such as videos, share a Google Drive (or similar) link.",'')}${bookings.length?`
         <div class="conversation-layout"><aside class="conversation-list"><h3>Project conversations</h3>${bookings.map((booking)=>{
           const last=(bookingMessages.get(booking.id)||[]).at(-1);
           const other=role==="client"?booking.freelancerName:booking.clientName;
-          return `<button type="button" class="conversation-button" data-booking-conversation-id="${escapeHTML(booking.id)}" aria-current="${booking.id===activeBookingConversationId}"><span class="avatar">${escapeHTML(initials(other))}</span><span><strong>${escapeHTML(booking.title)}</strong><small>${escapeHTML(last?.body||`${other} · ${booking.reference}`)}</small></span></button>`;
-        }).join("")}</aside><section class="conversation-view" aria-label="Project conversation"><div class="conversation-title">${escapeHTML(active?.title||"Choose a project")}${active?` · ${escapeHTML(role==="client"?active.freelancerName:active.clientName)}`:""}</div><div class="message-list" id="booking-message-list">${active?(bookingMessages.has(active.id)?messages.map((message)=>`<div class="message-bubble ${message.sender_id===currentAuthProfile?.id?"mine":""}">${escapeHTML(message.body)}<small>${escapeHTML(new Date(message.created_at).toLocaleString())}</small></div>`).join("")||'<div class="empty-panel">No messages yet. Start the project conversation here.</div>':'<div class="empty-panel">Loading messages…</div>'):'<div class="empty-panel">Choose a project conversation.</div>'}</div>${active&&active.status!=="Declined"&&active.status!=="Cancelled"?`<form class="message-form" data-booking-message-form="${escapeHTML(active.id)}"><label class="sr-only" for="booking-message-input">Write a project message</label><input id="booking-message-input" name="message" maxlength="2000" required placeholder="Write a project update…"><button class="button small-button" type="submit">Send</button></form>`:""}</section></div>`:'<div class="workspace-empty">No project conversations yet. Messages appear here after you request or receive a booking.</div>'}`;
+          const unread=booking.id===activeBookingConversationId&&messagesPageOpen()?0:(unreadCounts.get(booking.id)||0);
+          return `<button type="button" class="conversation-button${unread?" has-unread":""}" data-booking-conversation-id="${escapeHTML(booking.id)}" aria-current="${booking.id===activeBookingConversationId}"><span class="avatar">${escapeHTML(initials(other))}</span><span><strong>${escapeHTML(booking.title)}</strong><small>${escapeHTML(last?.body||`${other} · ${booking.reference}`)}</small></span>${unread?`<span class="nav-badge" aria-label="${unread} unread message${unread>1?"s":""}">${unread>99?"99+":unread}</span>`:""}</button>`;
+        }).join("")}</aside><section class="conversation-view" aria-label="Project conversation"><div class="conversation-title">${escapeHTML(active?.title||"Choose a project")}${active?` · ${escapeHTML(role==="client"?active.freelancerName:active.clientName)}`:""}</div>${active?renderChatFilesPanel(active):""}<div class="message-list" id="booking-message-list" data-conversation-key="booking:${escapeHTML(active?.id||"")}">${active?(bookingMessages.has(active.id)?messages.map((message)=>`<div class="message-bubble ${message.sender_id===currentAuthProfile?.id?"mine":""}">${linkifyMessage(message.body)}${renderMessageFiles(message.id,active.id)}<small>${escapeHTML(new Date(message.created_at).toLocaleString())}</small></div>`).join("")||'<div class="empty-panel">No messages yet. Start the project conversation here.</div>':'<div class="empty-panel">Loading messages…</div>'):'<div class="empty-panel">Choose a project conversation.</div>'}</div>${active&&active.status!=="Declined"&&active.status!=="Cancelled"?`<div class="chat-compose"><ul class="chat-pending" id="chat-pending-files" aria-live="polite">${(chatPendingFiles.get(active.id)||[]).map((file,index)=>`<li>${escapeHTML(file.name)} <small>${formatBytes(file.size)}</small><button type="button" data-remove-chat-file="${index}" data-booking-id="${escapeHTML(active.id)}" aria-label="Remove ${escapeHTML(file.name)}">×</button></li>`).join("")}</ul><form class="message-form" data-booking-message-form="${escapeHTML(active.id)}">${role==="client"||["Confirmed","Completed"].includes(active.status)?`<label class="chat-attach" for="chat-file-input" title="Attach files"><span aria-hidden="true">📎</span><span class="sr-only">Attach files</span><input class="sr-only" id="chat-file-input" type="file" multiple accept="${escapeHTML(bookingFileRules(active.skill).extensions.map((ext)=>`.${ext}`).join(","))}" data-chat-file-input="${escapeHTML(active.id)}"></label>`:""}<label class="sr-only" for="booking-message-input">Write a project message</label><input id="booking-message-input" name="message" maxlength="2000" placeholder="Write a project update…"><button class="button small-button" type="submit">Send</button></form>${renderChatFileHint(active)}</div>`:""}</section></div>`:'<div class="workspace-empty">No project conversations yet. Messages appear here after you request or receive a booking.</div>'}`;
     }
     function companyReviewBookings(role) {
       return marketplaceState.bookings
@@ -1903,7 +2105,7 @@
       if(!bookings.length) return `<div class="workspace-empty">${emptyCopy}</div>`;
       const person=role==="admin"?active?.freelancerName:active?.clientName;
       const senderName=role==="admin"?active?.freelancerName:"SugboSkills Admin · sugboskills@gmail.com";
-      return `<div class="conversation-layout"><aside class="conversation-list review-conversation-list"><h3>${role==="admin"?"Freelancer submissions":"Your project reviews"}</h3>${bookingList}</aside><section class="conversation-view" aria-label="Company review conversation"><div class="conversation-title">${escapeHTML(active?.title||"Choose a project")}${active?` · ${escapeHTML(person)} · ${escapeHTML(active.reference)}`:""}</div><p class="review-thread-note">${role==="admin"?"Shared with the assigned freelancer and all active SugboSkills admin accounts.":"To: SugboSkills Admin · sugboskills@gmail.com. This is an in-app conversation shared with the active SugboSkills admin team."} ${role==="admin"?"":"Send deliverable files through Gmail separately; use this thread for review updates."}</p><div class="message-list" id="company-review-message-list">${active?(companyReviewMessages.has(active.id)?messages.map((message)=>`<div class="message-bubble ${message.sender_id===currentAuthProfile?.id?"mine":""}">${escapeHTML(message.body)}<small>${message.sender_id===currentAuthProfile?.id?"You":escapeHTML(senderName)} · ${escapeHTML(new Date(message.created_at).toLocaleString())}</small></div>`).join("")||'<div class="empty-panel">No company review messages yet. Send a project update to start the conversation.</div>':'<div class="empty-panel">Loading messages…</div>'):'<div class="empty-panel">Choose a project conversation.</div>'}</div>${active?`<form class="message-form" data-company-review-message-form="${escapeHTML(active.id)}"><label class="sr-only" for="company-review-message-input">Write a company review message</label><input id="company-review-message-input" name="message" maxlength="2000" required placeholder="${role==="admin"?"Write a review response…":"Message SugboSkills Admin…"}"><button class="button small-button" type="submit">Send</button></form>`:""}</section></div>`;
+      return `<div class="conversation-layout"><aside class="conversation-list review-conversation-list"><h3>${role==="admin"?"Freelancer submissions":"Your project reviews"}</h3>${bookingList}</aside><section class="conversation-view" aria-label="Company review conversation"><div class="conversation-title">${escapeHTML(active?.title||"Choose a project")}${active?` · ${escapeHTML(person)} · ${escapeHTML(active.reference)}`:""}</div><p class="review-thread-note">${role==="admin"?"Shared with the assigned freelancer and all active SugboSkills admin accounts.":"To: SugboSkills Admin · sugboskills@gmail.com. This is an in-app conversation shared with the active SugboSkills admin team."} ${role==="admin"?"":"Send deliverable files through Gmail separately; use this thread for review updates."}</p><div class="message-list" id="company-review-message-list" data-conversation-key="review:${escapeHTML(role==="admin"?activeAdminReviewBookingId:activeFreelancerReviewBookingId)}">${active?(companyReviewMessages.has(active.id)?messages.map((message)=>`<div class="message-bubble ${message.sender_id===currentAuthProfile?.id?"mine":""}">${escapeHTML(message.body)}<small>${message.sender_id===currentAuthProfile?.id?"You":escapeHTML(senderName)} · ${escapeHTML(new Date(message.created_at).toLocaleString())}</small></div>`).join("")||'<div class="empty-panel">No company review messages yet. Send a project update to start the conversation.</div>':'<div class="empty-panel">Loading messages…</div>'):'<div class="empty-panel">Choose a project conversation.</div>'}</div>${active?`<form class="message-form" data-company-review-message-form="${escapeHTML(active.id)}"><label class="sr-only" for="company-review-message-input">Write a company review message</label><input id="company-review-message-input" name="message" maxlength="2000" required placeholder="${role==="admin"?"Write a review response…":"Message SugboSkills Admin…"}"><button class="button small-button" type="submit">Send</button></form>`:""}</section></div>`;
     }
     async function loadCompanyReviewMessages(bookingId,quiet=false) {
       if(companyReviewMessageLoads.has(bookingId)) return companyReviewMessageLoads.get(bookingId);
@@ -1947,6 +2149,8 @@
         if(error) throw error;
         input.value="";
         await loadCompanyReviewMessages(bookingId);
+        const reviewList=document.getElementById("company-review-message-list");
+        if(reviewList) reviewList.scrollTop=reviewList.scrollHeight;
       } catch(error) {
         console.error("Could not send company review message.",error);
         showFreelancerToast(`Company review message could not be sent: ${error.message}`,true);
@@ -1962,13 +2166,15 @@
             .select("id,booking_id,sender_id,body,created_at")
             .eq("booking_id",bookingId).order("created_at",{ascending:true});
           if(error) throw error;
-          const previous=bookingMessages.get(bookingId)||[];
-          const changed=previous.length!==data.length||previous.at(-1)?.id!==data.at(-1)?.id;
+          const previous=bookingMessages.get(bookingId);
+          const changed=!previous||previous.length!==data.length||previous.at(-1)?.id!==data.at(-1)?.id;
+          if(changed) await loadAttachmentsForBooking(bookingId).catch((loadError)=>console.error("Could not load project files.",loadError));
           bookingMessages.set(bookingId,data);
           if(changed&&activeBookingConversationId===bookingId) {
             if(activeClientPage==="messages") renderInBackground(renderClientPage);
             if(activeFreelancerPage==="messages") renderInBackground(renderFreelancerPage);
           }
+          if(activeBookingConversationId===bookingId) markConversationRead(bookingId);
           return true;
         } catch(error) {
           console.error("Could not load project messages.",error);
@@ -2049,22 +2255,38 @@
     async function sendBookingMessage(form) {
       const bookingId=form.dataset.bookingMessageForm;
       const input=form.elements.namedItem("message");
-      const body=String(input.value).trim();
-      if(!bookingId||!body) return;
+      const text=String(input.value).trim();
+      const files=(chatPendingFiles.get(bookingId)||[]).slice();
+      if(!bookingId||(!text&&!files.length)) return;
+      const body=text||`📎 Sent ${files.length} file${files.length>1?"s":""}`;
       const button=form.querySelector('button[type="submit"]');
       button.disabled=true;
+      if(files.length) button.textContent="Sending…";
       try {
-        const {error}=await supabaseClient.from("prototype_booking_messages").insert({
+        const {data:message,error}=await supabaseClient.from("prototype_booking_messages").insert({
           booking_id:bookingId,sender_id:currentAuthProfile.id,body
-        });
+        }).select("id").single();
         if(error) throw error;
         input.value="";
+        const failed=[];
+        for(const file of files) {
+          try { await uploadChatFile(bookingId,file,message.id); }
+          catch(uploadError) { console.error(`Could not upload ${file.name}.`,uploadError); failed.push(file.name); }
+        }
+        chatPendingFiles.delete(bookingId);
+        renderChatPendingFiles(bookingId);
+        if(files.length) await loadAttachmentsForBooking(bookingId).catch((loadError)=>console.error("Could not refresh files.",loadError));
+        if(failed.length) showFreelancerToast(`Message sent, but ${failed.length} file${failed.length>1?"s":""} could not be uploaded: ${failed.join(", ")}.`,true);
+        bookingMessages.delete(bookingId);
         await loadBookingMessages(bookingId);
+        const list=document.getElementById("booking-message-list");
+        if(list) list.scrollTop=list.scrollHeight;
       } catch(error) {
         console.error("Could not send project message.",error);
         showFreelancerToast(`Message could not be sent: ${error.message}`,true);
       } finally {
         button.disabled=false;
+        button.textContent="Send";
       }
     }
     async function refreshPrototypeMarketplaceData() {
@@ -2105,7 +2327,7 @@
         bookings=data.map(mapPrototypeBooking);
       }
       marketplaceState.bookings=bookings;
-      await Promise.all([loadBookingRatings(bookings),loadBookingAttachments(bookings)]);
+      await Promise.all([loadBookingRatings(bookings),loadBookingAttachments(bookings),loadUnreadCounts()]);
       marketplaceClient={
         id:currentAuthProfile?.id||"",name:currentAuthProfile?.full_name||"Client",
         business:currentAuthProfile?.business_name||"",email:currentAuthProfile?.email||"",
@@ -2115,6 +2337,7 @@
       clearLegacyPrototypeAccountData();
       prototypeDataError="";
       renderFreelancers();
+      updateNavBadges();
     }
     function clearLegacyPrototypeAccountData() {
       const migrationKey="sugboSkills.prototypeRosterDatabase.v1";
@@ -2611,9 +2834,9 @@
         if(!data) throw new Error("This project status could not be updated. Status changes must follow the project workflow.");
         await refreshPrototypeMarketplaceData();
         renderFreelancerPage();
-        showFreelancerToast(select.value==="Submitted for Review"
-          ?"Marked for company review. Send the project to the SugboSkills owners through Gmail, then update it to Submitted when it is delivered to the client."
-          :select.value==="Submitted"?"Delivery sent to the client for approval.":"Project progress updated.");
+        showFreelancerToast(select.value===booking.projectStatus
+          ?(booking.pendingProjectStatus?"Status change request withdrawn.":"No change.")
+          :`Status change to “${select.value}” sent to the client for confirmation.`);
       } catch(error) {
         console.error("Could not update prototype project progress.",error);
         showFreelancerToast(`Project update failed: ${error.message}`,true);
@@ -2725,7 +2948,7 @@
             ? `<p class="muted-small">Request ${escapeHTML(booking.status.toLowerCase())}.</p>`
             : booking.projectStatus==="Completed"
                 ? '<p class="muted-small">Project successful. The client approved the delivery and released the test payment.</p>'+renderBookingRating(booking,"freelancer")
-                : `<p class="muted-small">After submitting the work to the SugboSkills owners through Gmail, choose “Submitted for Review.” Once you send the approved deliverable to the client through Gmail, choose “Submitted.” Keep project updates and confirmations in Messages.</p><div class="toolbar"><div class="field"><label for="market-booking-stage-${escapeHTML(booking.id)}">Project status</label><select id="market-booking-stage-${escapeHTML(booking.id)}" data-market-booking-stage="${escapeHTML(booking.id)}">${["In Progress","Submitted for Review","Submitted"].map((status)=>`<option ${booking.projectStatus===status?"selected":""}>${escapeHTML(status)}</option>`).join("")}</select></div></div>`;
+                : `<p class="muted-small">After submitting the work to the SugboSkills owners through Gmail, choose “Submitted for Review.” Once you send the approved deliverable to the client through Gmail, choose “Submitted.” Keep project updates and confirmations in Messages. The client confirms each status change before it takes effect.</p>${booking.pendingProjectStatus?`<p class="status-pending-note">⏳ Waiting for the client to confirm “${escapeHTML(booking.pendingProjectStatus)}”. To withdraw the request, choose “${escapeHTML(booking.projectStatus)} (current)”.</p>`:""}<div class="toolbar"><div class="field"><label for="market-booking-stage-${escapeHTML(booking.id)}">Project status</label><select id="market-booking-stage-${escapeHTML(booking.id)}" data-market-booking-stage="${escapeHTML(booking.id)}">${[booking.projectStatus,{"In Progress":"Submitted for Review","Submitted for Review":"Submitted"}[booking.projectStatus]].filter(Boolean).map((status)=>`<option value="${escapeHTML(status)}" ${(booking.pendingProjectStatus||booking.projectStatus)===status?"selected":""}>${escapeHTML(status===booking.projectStatus?`${status} (current)`:`Request: ${status}`)}</option>`).join("")}</select></div></div>`;
         return `<article class="freelancer-gig">
           <div class="gig-top"><div><h3>${escapeHTML(booking.title)}</h3><span class="gig-client">${escapeHTML(booking.clientName)} · ${escapeHTML(booking.clientBusiness)} · ${escapeHTML(booking.skill)} · ${escapeHTML(booking.level)}</span></div><span class="status-pill ${statusClass}">${escapeHTML(statusLabel)}</span></div>
           <p class="gig-description">${escapeHTML(booking.description)}</p>
@@ -2772,7 +2995,7 @@
       const container = document.getElementById("freelancer-page-content");
       if (!container) return;
       const pages = { overview:renderOverview, gigs:renderGigs, applications:renderApplications, "my-gigs":renderMyGigs, portfolio:renderPortfolio, reviews:renderReviews, messages:renderMessages, profile:renderProfile };
-      container.innerHTML = (pages[activeFreelancerPage] || renderOverview)();
+      renderKeepingChatScroll(container,()=>{container.innerHTML = (pages[activeFreelancerPage] || renderOverview)();});
       const heading = container.querySelector("h1");
       if (heading && document.getElementById("dashboard").classList.contains("active")) {
         document.title = `${heading.textContent.trim()} | SugboSkills`;
@@ -3412,7 +3635,7 @@
       const renderers={overview:renderAdminOverview,freelancers:renderAdminFreelancers,clients:renderAdminClients,schedule:renderAdminSchedule,bookings:renderAdminBookings,projects:renderAdminProjects,"review-inbox":renderAdminCompanyReviewInbox,complaints:renderAdminComplaints,transactions:renderAdminTransactions,announcements:renderAdminAnnouncements,accounts:renderAdminAccounts};
       const container=document.getElementById("admin-page-content");
       if(!container) return;
-      container.innerHTML=(renderers[activeAdminPage]||renderAdminOverview)();
+      renderKeepingChatScroll(container,()=>{container.innerHTML=(renderers[activeAdminPage]||renderAdminOverview)();});
       const heading=container.querySelector("h1");
       if(heading) document.getElementById("admin-dashboard-title").textContent=heading.textContent;
       if(document.getElementById("admin-dashboard").classList.contains("active")) document.title=`${adminPageLabels[activeAdminPage]} | SugboSkills`;
@@ -3434,9 +3657,10 @@
             ? `<p class="workspace-muted">This request was ${escapeHTML(booking.status.toLowerCase())}.</p>`
             : `${renderOrderTracker(booking)}<div class="client-payment-summary"><strong>Test escrow:</strong> ${escapeHTML(booking.paymentStatus)}. No real money is charged or transferred.</div>
               ${booking.paymentStatus==="Unpaid"&&booking.status==="Confirmed"?`<div class="workspace-actions"><button class="workspace-compact-button" type="button" data-client-action="fund-test-escrow" data-id="${escapeHTML(booking.id)}">Fund test escrow · ${money(bookingTotal(booking))}</button></div>`:""}
+              ${booking.pendingProjectStatus&&booking.status==="Confirmed"?`<div class="status-confirm" role="region" aria-label="Status change to confirm"><strong>🔔 ${escapeHTML(booking.freelancerName)} marked this project as “${escapeHTML(booking.pendingProjectStatus)}”.</strong><p>Confirm only if this matches what you've seen. ${booking.pendingProjectStatus==="Submitted"?"Check that you received the delivery before confirming.":"“Submitted for Review” means the work was sent to SugboSkills for company review."}</p><div class="workspace-actions"><button class="button" type="button" data-client-action="confirm-status" data-id="${escapeHTML(booking.id)}">Confirm</button></div><details><summary>Dispute this change</summary><form data-status-dispute-form="${escapeHTML(booking.id)}"><label for="dispute-note-${escapeHTML(booking.id)}">Tell the freelancer what's wrong</label><textarea id="dispute-note-${escapeHTML(booking.id)}" name="note" maxlength="500" required></textarea><button class="button secondary small-button" type="submit">Send dispute</button></form></details></div>`:""}
               ${booking.paymentStatus==="Held (Test)"&&booking.projectStatus==="Submitted"?`<div class="workspace-actions"><button class="button" type="button" data-client-action="release-test-payment" data-id="${escapeHTML(booking.id)}">Approve delivery &amp; release test payment</button></div>`:""}
               ${booking.paymentStatus==="Released (Test)"?'<p class="project-success">Project successful — your delivery was approved, the test payment was released, and the project was added to the freelancer’s portfolio.</p>'+renderBookingRating(booking,"client"):""}
-              ${(bookingAttachments.get(booking.id)||[]).length<maxReferenceFiles?`<div class="workspace-actions"><label class="workspace-compact-button" for="add-references-${escapeHTML(booking.id)}">📎 Add reference files</label><input class="sr-only" id="add-references-${escapeHTML(booking.id)}" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" multiple data-add-references="${escapeHTML(booking.id)}"><small class="workspace-muted">PDF, PNG or JPEG · ${maxReferenceFiles-(bookingAttachments.get(booking.id)||[]).length} more allowed, 10 MB each</small></div>`:""}
+              ${(bookingAttachments.get(booking.id)||[]).filter((file)=>!file.message_id).length<maxReferenceFiles?`<div class="workspace-actions"><label class="workspace-compact-button" for="add-references-${escapeHTML(booking.id)}">📎 Add reference files</label><input class="sr-only" id="add-references-${escapeHTML(booking.id)}" type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" multiple data-add-references="${escapeHTML(booking.id)}"><small class="workspace-muted">PDF, PNG or JPEG · ${maxReferenceFiles-(bookingAttachments.get(booking.id)||[]).filter((file)=>!file.message_id).length} more allowed, 10 MB each</small></div>`:""}
               <div class="workspace-actions"><button class="workspace-compact-button" type="button" data-client-action="open-messages" data-id="${escapeHTML(booking.id)}">Open project messages</button>
                 ${booking.status==="Pending"?`<button class="workspace-compact-button" type="button" data-client-action="cancel-booking" data-id="${escapeHTML(booking.id)}">Cancel request</button>`:""}
               </div>`}
@@ -3487,7 +3711,7 @@
         "browse-freelancers":renderClientBrowseFreelancers,
         complaints:()=>`${workspaceHeading("Report an issue","Send a demo report for the admin team to review.")}<article class="workspace-card"><form class="workspace-form" data-client-complaint-form><div class="field wide"><label for="client-complaint-subject">Subject</label><input id="client-complaint-subject" name="subject" maxlength="100" required></div><div class="field wide"><label for="client-complaint-details">Details</label><textarea id="client-complaint-details" name="details" maxlength="600" required></textarea></div><div class="field wide"><button class="button" type="submit">Submit demo report</button></div></form></article>`
       };
-      container.innerHTML=(renderers[activeClientPage]||renderClientOverview)();
+      renderKeepingChatScroll(container,()=>{container.innerHTML=(renderers[activeClientPage]||renderClientOverview)();});
       if(activeClientPage==="overview") {
         const accountNotice=container.querySelector("p.workspace-muted");
         if(accountNotice) accountNotice.textContent="Your client account is real. Bookings are saved in Supabase and sent to the selected freelancer account; do not include confidential project details or personal information.";
@@ -3692,6 +3916,21 @@
         showFreelancerToast(`Test payment failed: ${error.message}`,true);
       }
     }
+    async function respondToStatusChange(bookingId, confirm, note="") {
+      const booking=marketplaceState.bookings.find((item)=>item.id===bookingId&&item.clientId===marketplaceClient.id);
+      if(!booking?.pendingProjectStatus) return;
+      try {
+        const {data,error}=await supabaseClient.rpc("respond_to_project_status_change",{p_booking_id:bookingId,p_confirm:confirm,p_note:note});
+        if(error) throw error;
+        if(!data) throw new Error("This status change is no longer waiting for confirmation.");
+        await refreshPrototypeMarketplaceData();
+        renderClientPage();
+        showFreelancerToast(confirm?`Status confirmed: ${booking.pendingProjectStatus}.`:"Dispute sent to the freelancer in your project messages.");
+      } catch(error) {
+        console.error("Could not respond to the status change.",error);
+        showFreelancerToast(`Could not save your response: ${error.message}`,true);
+      }
+    }
     async function releasePrototypeBookingPayment(id) {
       const booking=marketplaceState.bookings.find((item)=>item.id===id&&item.clientId===marketplaceClient.id);
       if(!booking||booking.projectStatus!=="Submitted"||booking.paymentStatus!=="Held (Test)") return;
@@ -3715,6 +3954,11 @@
       if(conversation) {activeBookingConversationId=conversation.dataset.bookingConversationId;renderClientPage();return;}
       const action=event.target.closest("[data-client-action]");
       if(!action) return;
+      if(action.dataset.clientAction==="confirm-status") {
+        const booking=marketplaceState.bookings.find((item)=>item.id===action.dataset.id);
+        if(booking?.pendingProjectStatus&&window.confirm(`Confirm that "${booking.title}" is now "${booking.pendingProjectStatus}"?`)) void respondToStatusChange(booking.id,true);
+        return;
+      }
       if(action.dataset.clientAction==="remove-reference") {
         clientBookingFiles.splice(Number(action.dataset.index),1);
         renderClientReferencePicker();
@@ -3795,6 +4039,15 @@
     }
     async function handleClientSubmit(event) {
       const form=event.target;
+      if(form.matches("[data-status-dispute-form]")) {
+        event.preventDefault();
+        const note=String(new FormData(form).get("note")||"").trim();
+        if(!note) {showFreelancerToast("Tell the freelancer why you're disputing this change.",true);return;}
+        setFormLoading(form,true,"Sending...");
+        await respondToStatusChange(form.dataset.statusDisputeForm,false,note);
+        setFormLoading(form,false);
+        return;
+      }
       if(form.matches("[data-booking-rating-form]")) {
         event.preventDefault();
         await submitBookingRating(form);
@@ -4005,6 +4258,35 @@
       if(action) handleAdminAccountAction(action);
     });
     document.addEventListener("click",(event)=>{
+      const brand=event.target.closest("[data-brand-home]");
+      if(!brand||!currentAuthProfile) return;
+      const target={client:"/dashboard/client",freelancer:"/dashboard/freelancer",admin:"/dashboard/admin"}[currentAuthProfile.role];
+      if(!target) return;
+      event.preventDefault();
+      if(currentAuthProfile.role==="client") activeClientPage="overview";
+      if(currentAuthProfile.role==="freelancer") activeFreelancerPage="overview";
+      if(currentAuthProfile.role==="admin") activeAdminPage="overview";
+      if(window.location.hash!==`#${target}`) window.location.hash=target;
+      else if(currentAuthProfile.role==="client") renderClientPage();
+      else if(currentAuthProfile.role==="freelancer") showFreelancerPage("overview");
+      else renderAdminPage();
+    });
+    document.addEventListener("change",(event)=>{
+      const input=event.target.closest?.("[data-chat-file-input]");
+      if(!input) return;
+      const booking=marketplaceState.bookings.find((item)=>item.id===input.dataset.chatFileInput);
+      const files=[...input.files];
+      input.value="";
+      if(booking&&files.length) addChatFiles(booking,files);
+    });
+    document.addEventListener("click",(event)=>{
+      const remove=event.target.closest("[data-remove-chat-file]");
+      if(remove) {
+        const pending=chatPendingFiles.get(remove.dataset.bookingId)||[];
+        pending.splice(Number(remove.dataset.removeChatFile),1);
+        renderChatPendingFiles(remove.dataset.bookingId);
+        return;
+      }
       const button=event.target.closest("[data-open-attachment]");
       if(button) {event.preventDefault();void openBookingAttachment(button.dataset.openAttachment);}
     });
