@@ -2108,6 +2108,24 @@
       }
       return structuredClone(defaultFreelancerState);
     }
+    const bookingPriceTable = {
+      "CAD and 3d Modelling": { Intermediate:{min:600,max:1000}, Advanced:{min:1200,max:2000} },
+      "Graphic Design": { Intermediate:{min:300,max:800}, Advanced:{min:900,max:1800} },
+      "Video Editing": { Intermediate:{min:500,max:1000}, Advanced:{min:1200,max:2500} },
+      "Web Design and Development": { Intermediate:{min:1500,max:3000}, Advanced:{min:3500,max:6000} },
+      "Photo Editing": { Intermediate:{min:400,max:900}, Advanced:{min:1000,max:2100} }
+    };
+    const bookingPriceStep = 100;
+    function bookingPriceRange(skill, level) {
+      return bookingPriceTable[normalizeMarketplaceSkill(skill)]?.[level] || null;
+    }
+    function bookingBudgetOptions(skill, level) {
+      const range=bookingPriceRange(skill,level);
+      if(!range) return '<option value="">Choose a freelancer first</option>';
+      const prices=[];
+      for(let price=range.min;price<=range.max;price+=bookingPriceStep) prices.push(price);
+      return `<option value="">Choose a price (${money(range.min)} – ${money(range.max)})</option>${prices.map((price)=>`<option value="${price}">${money(price)}</option>`).join("")}`;
+    }
     function pricingRange(experience) {
       return experience === "Advanced" ? { min:1500, max:3000 } : { min:500, max:1000 };
     }
@@ -3032,7 +3050,7 @@
       if(clientBookingFreelancerId&&!slots.some(({profile,booking})=>profile?.id===clientBookingFreelancerId&&!booking)) clientBookingFreelancerId="";
       const options=slots.filter(({profile})=>profile&&profile.status==="Active").map(({profile,booking})=>`<option value="${escapeHTML(profile.id)}" data-level="${escapeHTML(profile.level)}" ${booking?"disabled":""} ${!booking&&profile.id===clientBookingFreelancerId?"selected":""}>${escapeHTML(profile.name)} · ${escapeHTML(profile.level)} · ${booking?"Booked":"Available"}</option>`).join("");
       const hasAvailableSlot=slots.some(({profile,booking})=>profile?.status==="Active"&&!booking);
-      return `${workspaceHeading("Request a freelancer","Choose a service, day, and available freelancer, then share your project brief.")}${prototypeDataNotice()}<article class="workspace-card"><form class="workspace-form" data-client-booking-form><div class="field"><label for="client-booking-name">Your name</label><input id="client-booking-name" name="clientName" value="${escapeHTML(marketplaceClient.name)}" maxlength="80" required></div><div class="field"><label for="client-booking-business">Business / organization</label><input id="client-booking-business" name="business" value="${escapeHTML(marketplaceClient.business)}" maxlength="100" required></div><div class="field"><label for="client-booking-skill">Digital skill</label><select id="client-booking-skill" name="skill">${platformSkills.map((item)=>`<option ${item===skill?"selected":""}>${escapeHTML(item)}</option>`).join("")}</select></div><div class="field"><label for="client-booking-date">Booking date</label><input id="client-booking-date" type="date" name="date" min="${dateAfterDays(0)}" value="${escapeHTML(date)}" required></div><div class="field wide"><span class="workspace-muted">Daily rotation · Team ${defaultTeamForDate(date)===0?"A":"B"} · Only one Advanced and one Intermediate slot per skill</span></div><div class="field"><label for="client-booking-freelancer">Available freelancer</label><select id="client-booking-freelancer" name="freelancerId" required><option value="" ${clientBookingFreelancerId?"":"selected"}>Choose an available freelancer</option>${options||'<option disabled>No active freelancers are scheduled</option>'}</select>${hasAvailableSlot?"":'<small class="workspace-muted">No slots remain for this skill on that date. Choose another date or service.</small>'}</div><div class="field"><label for="client-booking-budget">Sample project budget (PHP)</label><input id="client-booking-budget" name="budget" type="number" min="500" max="3000" step="50" value="800" required></div><div class="field"><label for="client-booking-deadline">Preferred deadline</label><input id="client-booking-deadline" name="deadline" type="date" min="${escapeHTML(date)}" value="${escapeHTML(dateAfterDays(clientDateOffset(date)+7))}" required></div><div class="field"><label for="client-booking-title">Project title</label><input id="client-booking-title" name="title" maxlength="100" required></div><div class="field wide"><label for="client-booking-description">Project brief</label><textarea id="client-booking-description" name="description" maxlength="1200" required placeholder="Describe the work and expected deliverables."></textarea></div><div class="field wide"><label for="client-booking-requirements">Requirements</label><textarea id="client-booking-requirements" name="requirements" maxlength="800" required placeholder="Dimensions, formats, references, or other requirements."></textarea></div><div class="field wide"><p class="workspace-muted">Prototype requests are stored in Supabase and visible to anyone switching to the assigned freelancer account. Do not include private or confidential details. The freelancer must accept before work begins; no payment is processed.</p><button class="button" type="submit">Send request</button></div></form></article>`;
+      return `${workspaceHeading("Request a freelancer","Choose a service, day, and available freelancer, then share your project brief.")}${prototypeDataNotice()}<article class="workspace-card"><form class="workspace-form" data-client-booking-form><div class="field"><label for="client-booking-name">Your name</label><input id="client-booking-name" name="clientName" value="${escapeHTML(marketplaceClient.name)}" maxlength="80" required></div><div class="field"><label for="client-booking-business">Business / organization</label><input id="client-booking-business" name="business" value="${escapeHTML(marketplaceClient.business)}" maxlength="100" required></div><div class="field"><label for="client-booking-skill">Digital skill</label><select id="client-booking-skill" name="skill">${platformSkills.map((item)=>`<option ${item===skill?"selected":""}>${escapeHTML(item)}</option>`).join("")}</select></div><div class="field"><label for="client-booking-date">Booking date</label><input id="client-booking-date" type="date" name="date" min="${dateAfterDays(0)}" value="${escapeHTML(date)}" required></div><div class="field wide"><span class="workspace-muted">Daily rotation · Team ${defaultTeamForDate(date)===0?"A":"B"} · Only one Advanced and one Intermediate slot per skill</span></div><div class="field"><label for="client-booking-freelancer">Available freelancer</label><select id="client-booking-freelancer" name="freelancerId" required><option value="" ${clientBookingFreelancerId?"":"selected"}>Choose an available freelancer</option>${options||'<option disabled>No active freelancers are scheduled</option>'}</select>${hasAvailableSlot?"":'<small class="workspace-muted">No slots remain for this skill on that date. Choose another date or service.</small>'}</div><div class="field"><label for="client-booking-budget">Project budget (PHP)</label><select id="client-booking-budget" name="budget" required ${clientBookingFreelancerId?"":"disabled"}>${bookingBudgetOptions(skill,getRosterProfile(clientBookingFreelancerId)?.level)}</select><small class="workspace-muted" id="client-booking-budget-hint">${clientBookingFreelancerId?`${escapeHTML(skill)} · ${escapeHTML(getRosterProfile(clientBookingFreelancerId)?.level||"")} rate`:"Prices depend on the skill and the freelancer's level."}</small></div><div class="field"><label for="client-booking-deadline">Preferred deadline</label><input id="client-booking-deadline" name="deadline" type="date" min="${escapeHTML(date)}" value="${escapeHTML(dateAfterDays(clientDateOffset(date)+7))}" required></div><div class="field"><label for="client-booking-title">Project title</label><input id="client-booking-title" name="title" maxlength="100" required></div><div class="field wide"><label for="client-booking-description">Project brief</label><textarea id="client-booking-description" name="description" maxlength="1200" required placeholder="Describe the work and expected deliverables."></textarea></div><div class="field wide"><label for="client-booking-requirements">Requirements</label><textarea id="client-booking-requirements" name="requirements" maxlength="800" required placeholder="Dimensions, formats, references, or other requirements."></textarea></div><div class="field wide"><p class="workspace-muted">Prototype requests are stored in Supabase and visible to anyone switching to the assigned freelancer account. Do not include private or confidential details. The freelancer must accept before work begins; no payment is processed.</p><button class="button" type="submit">Send request</button></div></form></article>`;
     }
     function renderClientOverview() {
       const bookings=marketplaceState.bookings.filter((booking)=>booking.clientId===marketplaceClient.id&&booking.status!=="Cancelled");
@@ -3381,8 +3399,8 @@
         const budget=Number(data.get("budget"));
         if(date<dateAfterDays(0)||String(data.get("deadline"))<date||!platformSkills.includes(skill)||!currentProfile||!profile||profile.id!==currentProfile.id||currentProfile.status!=="Active") {showFreelancerToast("Choose a valid date, deadline on or after the booking date, skill, and available freelancer.",true);renderClientPage();return;}
         if(marketplaceSlotBooking(date,skill,profileId)) {showFreelancerToast("That slot was just booked. Select another date or freelancer.",true);renderClientPage();return;}
-        const range=pricingRange(currentProfile.level);
-        if(!Number.isFinite(budget)||budget<range.min||budget>range.max||!title||!description||!requirements) {showFreelancerToast(`Enter all required details and a sample budget from ${money(range.min)} to ${money(range.max)}.`,true);return;}
+        const range=bookingPriceRange(skill,currentProfile.level);
+        if(!range||!Number.isInteger(budget)||budget<range.min||budget>range.max||!title||!description||!requirements) {showFreelancerToast(range?`Enter all required details and choose a budget from ${money(range.min)} to ${money(range.max)}.`:"No price range is set for this skill and level.",true);return;}
         const clientName=String(data.get("clientName")).trim();
         const business=String(data.get("business")).trim();
         if(!clientName||!business) {showFreelancerToast("Enter your name and business or organization.",true);return;}
@@ -3456,7 +3474,13 @@
         clientBookingFreelancerId=event.target.value;
         const profile=getRosterProfile(event.target.value);
         const budget=document.getElementById("client-booking-budget");
-        if(profile&&budget) {const range=pricingRange(profile.level);budget.min=String(range.min);budget.max=String(range.max);budget.value=String(profile.level==="Advanced"?2200:800);}
+        if(budget) {
+          const skill=document.getElementById("client-booking-skill")?.value||"";
+          budget.innerHTML=bookingBudgetOptions(skill,profile?.level);
+          budget.disabled=!profile;
+          const hint=document.getElementById("client-booking-budget-hint");
+          if(hint) hint.textContent=profile?`${skill} · ${profile.level} rate`:"Prices depend on the skill and the freelancer's level.";
+        }
       }
     });
     document.getElementById("admin-page-content").addEventListener("input",(event)=>{
