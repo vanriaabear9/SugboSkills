@@ -464,6 +464,19 @@
     .client-order-card > .workspace-section-title { margin-top:0; }
     .client-order-meta { display:flex; flex-wrap:wrap; gap:.35rem .9rem; margin:.35rem 0; color:#748178; font-size:.67rem; }
     .client-order-budget { display:inline-block; margin:.35rem 0; color:#294031; font-size:.78rem; }
+    .order-rating { margin:.9rem 0 0; padding:.85rem; border:1px solid #e6dcc6; border-radius:9px; background:#fffaf0; }
+    .order-rating h3 { margin:0 0 .2rem; color:#21432d; font-size:.85rem; }
+    .order-rating p { margin:.2rem 0; font-size:.72rem; }
+    .order-rating fieldset { margin:.4rem 0; padding:0; border:0; }
+    .order-rating legend { font-size:.7rem; font-weight:700; color:#46564b; }
+    .star-input { display:inline-flex; flex-direction:row-reverse; gap:.1rem; }
+    .star-input input { position:absolute; opacity:0; width:1px; height:1px; }
+    .star-input label { color:#cfd5d0; font-size:1.6rem; line-height:1; cursor:pointer; }
+    .star-input input:checked ~ label, .star-input label:hover, .star-input label:hover ~ label { color:#d49a3d; }
+    .star-input input:focus-visible + label { outline:2px solid #43855a; outline-offset:2px; border-radius:4px; }
+    .order-rating textarea { width:100%; min-height:70px; margin:.3rem 0 .5rem; }
+    .order-rating .rating-entry { margin:.45rem 0 0; padding:.55rem .65rem; border-radius:7px; background:#fff; font-size:.72rem; }
+    .order-rating .rating-entry strong { display:block; color:#21432d; }
     .client-payment-summary { margin:.65rem 0; padding:.7rem .75rem; border-radius:8px; background:#f4f7f4; color:#5f6e63; font-size:.68rem; }
     .client-payment-summary strong { color:#344b39; }
     .order-message-panel { margin-top:.8rem; padding:.75rem; border:1px solid #e9eee9; border-radius:10px; }
@@ -1500,6 +1513,7 @@
     const bookingMessages = new Map();
     const bookingMessageLoads = new Map();
     const companyReviewMessages = new Map();
+    const bookingRatings = new Map();
     const companyReviewMessageLoads = new Map();
     let activeBookingConversationId = "";
     let activeFreelancerReviewBookingId = "";
@@ -1730,6 +1744,71 @@
       bookingMessageLoads.set(bookingId,load);
       return load;
     }
+    function isBookingRateable(booking) {
+      return booking.status==="Completed"&&booking.paymentStatus==="Released (Test)";
+    }
+    async function loadBookingRatings(bookings) {
+      bookingRatings.clear();
+      const ids=bookings.filter(isBookingRateable).map((booking)=>booking.id);
+      if(!ids.length) return;
+      try {
+        const {data,error}=await supabaseClient.from("prototype_booking_ratings")
+          .select("booking_id,rater_id,rater_role,score,comment,created_at").in("booking_id",ids);
+        if(error) throw error;
+        data.forEach((rating)=>{
+          if(!bookingRatings.has(rating.booking_id)) bookingRatings.set(rating.booking_id,[]);
+          bookingRatings.get(rating.booking_id).push(rating);
+        });
+      } catch(error) {
+        console.error("Could not load ratings.",error);
+      }
+    }
+    function ratingStars(score) {
+      return `<span class="stars" aria-label="${score} out of 5 stars">${"★".repeat(score)}${"☆".repeat(5-score)}</span>`;
+    }
+    function renderBookingRating(booking, role) {
+      if(!isBookingRateable(booking)) return "";
+      const otherRole=role==="client"?"freelancer":"client";
+      const otherName=role==="client"?booking.freelancerName:booking.clientName;
+      const ratings=bookingRatings.get(booking.id)||[];
+      const mine=ratings.find((rating)=>rating.rater_role===role);
+      const theirs=ratings.find((rating)=>rating.rater_role===otherRole);
+      const entry=(label,rating)=>`<div class="rating-entry"><strong>${escapeHTML(label)} ${ratingStars(rating.score)}</strong>${rating.comment?escapeHTML(rating.comment):'<span class="workspace-muted">No comment.</span>'}</div>`;
+      const id=escapeHTML(booking.id);
+      const form=`<form data-booking-rating-form="${id}" data-rater-role="${role}">
+          <fieldset><legend>Your rating</legend><div class="star-input">${[5,4,3,2,1].map((score)=>`<input type="radio" id="rating-${id}-${score}" name="score" value="${score}" required><label for="rating-${id}-${score}" title="${score} star${score>1?"s":""}"><span aria-hidden="true">★</span><span class="sr-only">${score} star${score>1?"s":""}</span></label>`).join("")}</div></fieldset>
+          <label class="sr-only" for="rating-comment-${id}">Comment</label>
+          <textarea id="rating-comment-${id}" name="comment" maxlength="500" placeholder="${role==="client"?"How was the freelancer's work and communication?":"How was working with this client?"} (optional)"></textarea>
+          <button class="button small-button" type="submit">Submit rating</button>
+        </form>`;
+      return `<section class="order-rating" aria-label="Rate ${escapeHTML(otherName)}">
+        <h3>${mine?"Your rating":`Rate ${escapeHTML(otherName)}`}</h3>
+        ${mine?entry(`You rated ${otherName}`,mine):`<p class="workspace-muted">The order is complete. Rate the ${otherRole}. Their rating of you becomes visible after you submit yours. Ratings can't be changed later.</p>${form}`}
+        ${mine?(theirs?entry(`${otherName} rated you`,theirs):`<p class="workspace-muted">${escapeHTML(otherName)} hasn't rated you yet.</p>`):""}
+      </section>`;
+    }
+    async function submitBookingRating(form) {
+      const bookingId=form.dataset.bookingRatingForm;
+      const data=new FormData(form);
+      const score=Number(data.get("score"));
+      const comment=String(data.get("comment")||"").trim();
+      const notify=showFreelancerToast;
+      if(!Number.isInteger(score)||score<1||score>5) {notify("Choose 1 to 5 stars.",true);return;}
+      const button=form.querySelector('button[type="submit"]');
+      button.disabled=true;
+      try {
+        const {data:saved,error}=await supabaseClient.rpc("submit_prototype_booking_rating",{p_booking_id:bookingId,p_score:score,p_comment:comment});
+        if(error) throw error;
+        if(!saved) throw new Error("You have already rated this order.");
+        await loadBookingRatings(marketplaceState.bookings);
+        if(form.dataset.raterRole==="client") renderClientPage(); else renderFreelancerPage();
+        notify("Thanks! Your rating was submitted.");
+      } catch(error) {
+        console.error("Could not submit rating.",error);
+        notify(`Rating could not be submitted: ${error.message}`,true);
+        button.disabled=false;
+      }
+    }
     async function sendBookingMessage(form) {
       const bookingId=form.dataset.bookingMessageForm;
       const input=form.elements.namedItem("message");
@@ -1789,6 +1868,7 @@
         bookings=data.map(mapPrototypeBooking);
       }
       marketplaceState.bookings=bookings;
+      await loadBookingRatings(bookings);
       marketplaceClient={
         id:currentAuthProfile?.id||"",name:currentAuthProfile?.full_name||"Client",
         business:currentAuthProfile?.business_name||"",email:currentAuthProfile?.email||"",
@@ -2266,7 +2346,7 @@
           : booking.status==="Cancelled"||booking.status==="Declined"
             ? `<p class="muted-small">Request ${escapeHTML(booking.status.toLowerCase())}.</p>`
             : booking.projectStatus==="Completed"
-                ? '<p class="muted-small">Project successful. The client approved the delivery and released the test payment.</p>'
+                ? '<p class="muted-small">Project successful. The client approved the delivery and released the test payment.</p>'+renderBookingRating(booking,"freelancer")
                 : `<p class="muted-small">After submitting the work to the SugboSkills owners through Gmail, choose “Submitted for Review.” Once you send the approved deliverable to the client through Gmail, choose “Submitted.” Keep project updates and confirmations in Messages.</p><div class="toolbar"><div class="field"><label for="market-booking-stage-${escapeHTML(booking.id)}">Project status</label><select id="market-booking-stage-${escapeHTML(booking.id)}" data-market-booking-stage="${escapeHTML(booking.id)}">${["In Progress","Submitted for Review","Submitted"].map((status)=>`<option ${booking.projectStatus===status?"selected":""}>${escapeHTML(status)}</option>`).join("")}</select></div></div>`;
         return `<article class="freelancer-gig">
           <div class="gig-top"><div><h3>${escapeHTML(booking.title)}</h3><span class="gig-client">${escapeHTML(booking.clientName)} · ${escapeHTML(booking.clientBusiness)} · ${escapeHTML(booking.skill)} · ${escapeHTML(booking.level)}</span></div><span class="status-pill ${statusClass}">${escapeHTML(statusLabel)}</span></div>
@@ -2527,6 +2607,7 @@
         return;
       }
       if(form.matches("[data-booking-message-form]")) await sendBookingMessage(form);
+      if(form.matches("[data-booking-rating-form]")) await submitBookingRating(form);
     });
     document.getElementById("freelancer-page-content").addEventListener("keydown", (event) => {
       if (event.target.matches("#gig-search") && event.key === "Escape") { event.target.value=""; renderGigResults(); }
@@ -2931,7 +3012,7 @@
             : `${renderOrderTracker(booking)}<div class="client-payment-summary"><strong>Test escrow:</strong> ${escapeHTML(booking.paymentStatus)}. No real money is charged or transferred.</div>
               ${booking.paymentStatus==="Unpaid"&&booking.status==="Confirmed"?`<div class="workspace-actions"><button class="workspace-compact-button" type="button" data-client-action="fund-test-escrow" data-id="${escapeHTML(booking.id)}">Fund test escrow · ${money(booking.budget)}</button></div>`:""}
               ${booking.paymentStatus==="Held (Test)"&&booking.projectStatus==="Submitted"?`<div class="workspace-actions"><button class="button" type="button" data-client-action="release-test-payment" data-id="${escapeHTML(booking.id)}">Approve delivery &amp; release test payment</button></div>`:""}
-              ${booking.paymentStatus==="Released (Test)"?'<p class="project-success">Project successful — your delivery was approved, the test payment was released, and the project was added to the freelancer’s portfolio.</p>':""}
+              ${booking.paymentStatus==="Released (Test)"?'<p class="project-success">Project successful — your delivery was approved, the test payment was released, and the project was added to the freelancer’s portfolio.</p>'+renderBookingRating(booking,"client"):""}
               <div class="workspace-actions"><button class="workspace-compact-button" type="button" data-client-action="open-messages" data-id="${escapeHTML(booking.id)}">Open project messages</button>
                 ${booking.status==="Pending"?`<button class="workspace-compact-button" type="button" data-client-action="cancel-booking" data-id="${escapeHTML(booking.id)}">Cancel request</button>`:""}
               </div>`}
@@ -3276,6 +3357,11 @@
     }
     async function handleClientSubmit(event) {
       const form=event.target;
+      if(form.matches("[data-booking-rating-form]")) {
+        event.preventDefault();
+        await submitBookingRating(form);
+        return;
+      }
       if(form.matches("[data-booking-message-form]")) {
         event.preventDefault();
         await sendBookingMessage(form);
