@@ -464,6 +464,13 @@
     .client-order-card > .workspace-section-title { margin-top:0; }
     .client-order-meta { display:flex; flex-wrap:wrap; gap:.35rem .9rem; margin:.35rem 0; color:#748178; font-size:.67rem; }
     .client-order-budget { display:inline-block; margin:.35rem 0; color:#294031; font-size:.78rem; }
+    .rush-toggle { display:inline-flex; align-items:center; gap:.35rem; padding:.5rem .9rem; border:1px solid #e0b25a; border-radius:999px; background:#fff; color:#8a5a12; font-weight:750; cursor:pointer; }
+    .rush-toggle[aria-pressed="true"] { border-color:#c9822a; background:#c9822a; color:#fff; }
+    .rush-toggle:focus-visible { outline:2px solid #43855a; outline-offset:2px; }
+    .rush-fee-panel { margin-top:.6rem; padding:.7rem .8rem; border:1px solid #f0d9ad; border-radius:9px; background:#fffaf0; }
+    .rush-fee-panel small { display:block; }
+    .rush-total { display:block; margin-top:.35rem; color:#21432d; font-weight:750; }
+    .rush-badge { display:inline-block; margin-left:.35rem; padding:.1rem .45rem; border-radius:999px; background:#fbe9c8; color:#8a5a12; font-size:.68em; font-weight:750; vertical-align:middle; }
     .order-rating { margin:.9rem 0 0; padding:.85rem; border:1px solid #e6dcc6; border-radius:9px; background:#fffaf0; }
     .order-rating h3 { margin:0 0 .2rem; color:#21432d; font-size:.85rem; }
     .order-rating p { margin:.2rem 0; font-size:.72rem; }
@@ -1197,6 +1204,50 @@
       renderFreelancerPage();
     }
 
+    const dashboardContainerIds = ["client-page-content","freelancer-page-content","admin-page-content"];
+    function dashboardViewKey() {
+      return `${window.location.hash}|${activeClientPage}|${activeFreelancerPage}|${activeAdminPage}`;
+    }
+    // Re-render after a background refresh without wiping what the user is typing.
+    // Skips the re-render while a form is submitting, and restores field values,
+    // checked state, and focus when the user is still on the same page.
+    // Fields that depend on the chosen slot; they reset when the skill or date changes.
+    const bookingSlotFieldIds = ["client-booking-freelancer","client-booking-budget","client-booking-deadline"];
+    function renderInBackground(render, skip=[]) {
+      const containers=dashboardContainerIds.map((id)=>document.getElementById(id)).filter(Boolean);
+      if(containers.some((container)=>container.querySelector("button[data-original-text]"))) return;
+      const viewKey=dashboardViewKey();
+      const fields=new Map();
+      const edited=(field)=>field.type==="checkbox"||field.type==="radio"
+        ? field.checked!==field.defaultChecked
+        : field.tagName==="SELECT"
+          ? [...field.options].some((option)=>option.selected!==option.defaultSelected)
+          : field.value!==field.defaultValue;
+      containers.forEach((container)=>container.querySelectorAll("input[id],textarea[id],select[id]").forEach((field)=>{
+        if(!edited(field)) return;
+        fields.set(field.id,field.type==="checkbox"||field.type==="radio"?{checked:field.checked}:{value:field.value});
+      }));
+      const active=document.activeElement;
+      const focus=active?.id&&containers.some((container)=>container.contains(active))&&!skip.includes(active.id)?{id:active.id,start:active.selectionStart,end:active.selectionEnd}:null;
+      render();
+      if(dashboardViewKey()!==viewKey) return;
+      fields.forEach((saved,id)=>{
+        if(skip.includes(id)) return;
+        const field=document.getElementById(id);
+        if(!field||!containers.some((container)=>container.contains(field))) return;
+        if("checked" in saved) {field.checked=saved.checked;return;}
+        if(field.tagName==="SELECT"&&![...field.options].some((option)=>option.value===saved.value&&!option.disabled)) return;
+        field.value=saved.value;
+      });
+      updateRushOrderUI();
+      if(focus) {
+        const field=document.getElementById(focus.id);
+        if(field) {
+          field.focus({preventScroll:true});
+          try { if(focus.start!==null&&focus.start!==undefined) field.setSelectionRange(focus.start,focus.end); } catch {}
+        }
+      }
+    }
     function updateWorkspaceUserLabels() {
       const name = currentAuthProfile?.full_name || currentAuthProfile?.username || "";
       if (!name) return;
@@ -1216,7 +1267,12 @@
       }
       try {
         supabaseClient = window.supabase.createClient(supabaseSettings.url, supabaseSettings.anonKey);
-        supabaseClient.auth.onAuthStateChange((_event, session) => {
+        supabaseClient.auth.onAuthStateChange((event, session) => {
+          // Token refreshes, the initial session (handled by getSession below), and
+          // repeat sign-in events when the tab regains focus don't change the user,
+          // so they must not reload and re-render the dashboard.
+          if (event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") return;
+          if (event === "SIGNED_IN" && session?.user?.id && session.user.id === currentAuthProfile?.id) return;
           window.setTimeout(() => refreshAuthSession(session), 0);
         });
         const { data, error } = await supabaseClient.auth.getSession();
@@ -1578,7 +1634,7 @@
         freelancerName:getRosterProfile(row.freelancer_id)?.name||"Freelancer",
         title:row.title,description:row.description,requirements:row.requirements,
         skill:normalizeMarketplaceSkill(row.skill),level:row.level,date:row.booking_date,
-        deadline:row.deadline,budget:row.budget,platformFee:0,status:row.status,
+        deadline:row.deadline,budget:row.budget,rushOrder:Boolean(row.rush_order),rushFee:Number(row.rush_fee||0),platformFee:0,status:row.status,
         projectStatus:row.project_status,paymentStatus:row.payment_status||"Unpaid",
         paymentReleasedAt:row.payment_released_at||null,
         createdAt:String(row.created_at||"").slice(0,10),sample:false
@@ -1681,8 +1737,8 @@
           const changed=previous.length!==messages.length||previous.at(-1)?.id!==messages.at(-1)?.id;
           companyReviewMessages.set(bookingId,messages);
           if(changed) {
-            if(activeFreelancerReviewBookingId===bookingId&&activeFreelancerPage==="messages"&&activeFreelancerMessageChannel==="company-review") renderFreelancerPage();
-            if(activeAdminReviewBookingId===bookingId&&activeAdminPage==="review-inbox") renderAdminPage();
+            if(activeFreelancerReviewBookingId===bookingId&&activeFreelancerPage==="messages"&&activeFreelancerMessageChannel==="company-review") renderInBackground(renderFreelancerPage);
+            if(activeAdminReviewBookingId===bookingId&&activeAdminPage==="review-inbox") renderInBackground(renderAdminPage);
           }
           return true;
         } catch(error) {
@@ -1729,8 +1785,8 @@
           const changed=previous.length!==data.length||previous.at(-1)?.id!==data.at(-1)?.id;
           bookingMessages.set(bookingId,data);
           if(changed&&activeBookingConversationId===bookingId) {
-            if(activeClientPage==="messages") renderClientPage();
-            if(activeFreelancerPage==="messages") renderFreelancerPage();
+            if(activeClientPage==="messages") renderInBackground(renderClientPage);
+            if(activeFreelancerPage==="messages") renderInBackground(renderFreelancerPage);
           }
           return true;
         } catch(error) {
@@ -2141,20 +2197,45 @@
       const workDays=bookingMaxWorkDays(skill,level);
       return workDays?{workDays,max:addWorkDays(date,workDays)}:null;
     }
-    function bookingDeadlineOptions(date, skill, level) {
+    // Standard orders use the full working-day deadline. Rush orders may pick an
+    // earlier deadline: 1 working day up to one day less than the standard.
+    function bookingDeadlineDays(skill, level, rush) {
       const workDays=bookingMaxWorkDays(skill,level);
-      if(!workDays||!date) return '<option value="">Choose a freelancer first</option>';
-      const options=[];
-      for(let day=1;day<=workDays;day+=1) {
+      if(!workDays) return [];
+      if(!rush) return [workDays];
+      const window=bookingRushWindow(skill,level);
+      if(!window) return [];
+      return Array.from({length:window.max-window.min+1},(_,index)=>window.min+index);
+    }
+    function bookingDeadlineOptions(date, skill, level, rush=clientBookingRush) {
+      const days=bookingDeadlineDays(skill,level,rush);
+      if(!days.length||!date) return '<option value="">Choose a freelancer first</option>';
+      return days.map((day)=>{
         const value=addWorkDays(date,day);
         const label=new Date(`${value}T00:00:00Z`).toLocaleDateString("en-PH",{weekday:"short",month:"short",day:"numeric",year:"numeric",timeZone:"UTC"});
-        options.push(`<option value="${value}" ${day===workDays?"selected":""}>${escapeHTML(label)} · ${day} working day${day>1?"s":""}</option>`);
-      }
-      return options.join("");
+        const percent=rush?rushFeePercent(skill,level,day):null;
+        return `<option value="${value}" ${day===days.at(-1)?"selected":""}>${escapeHTML(label)} · ${day} working day${day>1?"s":""}${percent!==null?` · +${percent}% rush fee`:""}</option>`;
+      }).join("");
     }
-    function bookingDeadlineHint(skill, level) {
+    function bookingDeadlineHint(skill, level, rush=clientBookingRush) {
       const workDays=bookingMaxWorkDays(skill,level);
-      return workDays?`Up to ${workDays} working day${workDays>1?"s":""} (Mon–Fri) for ${skill} · ${level}.`:"The latest deadline depends on the skill and the freelancer's level.";
+      if(!workDays) return "The deadline depends on the skill and the freelancer's level.";
+      const standard=`${workDays} working day${workDays>1?"s":""} (Mon–Fri)`;
+      const window=bookingRushWindow(skill,level);
+      return rush&&window
+        ? `Rush order: ${window.min}–${window.max} working days. ${window.max} days adds 20%, and each day sooner adds 5% more. Standard is ${standard}.`
+        : `Standard delivery for ${skill} · ${level}: ${standard}. Add a rush order to choose an earlier deadline.`;
+    }
+    function refreshBookingDeadlineField() {
+      const deadline=document.getElementById("client-booking-deadline");
+      if(!deadline) return;
+      const skill=document.getElementById("client-booking-skill")?.value||"";
+      const bookingDate=document.getElementById("client-booking-date")?.value||"";
+      const level=getRosterProfile(clientBookingFreelancerId)?.level;
+      deadline.innerHTML=bookingDeadlineOptions(bookingDate,skill,level);
+      deadline.disabled=!level||!bookingDeadlineDays(skill,level,clientBookingRush).length;
+      const hint=document.getElementById("client-booking-deadline-hint");
+      if(hint) hint.textContent=bookingDeadlineHint(skill,level);
     }
     function bookingPriceRange(skill, level) {
       return bookingPriceTable[normalizeMarketplaceSkill(skill)]?.[level] || null;
@@ -2165,6 +2246,64 @@
       const prices=[];
       for(let price=range.min;price<=range.max;price+=bookingPriceStep) prices.push(price);
       return `<option value="">Choose a price (${money(range.min)} – ${money(range.max)})</option>${prices.map((price)=>`<option value="${price}">${money(price)}</option>`).join("")}`;
+    }
+    // Rush delivery windows in working days. The longest rush option costs 20%
+    // of the price; each working day shorter adds 5%.
+    const bookingRushDays = {
+      "Graphic Design": { Intermediate:{min:1,max:2}, Advanced:{min:1,max:2} },
+      "Photo Editing": { Intermediate:{min:1,max:2}, Advanced:{min:1,max:2} },
+      "Video Editing": { Intermediate:{min:1,max:2}, Advanced:{min:1,max:2} },
+      "Web Design and Development": { Intermediate:{min:3,max:6}, Advanced:{min:7,max:13} },
+      "CAD and 3d Modelling": { Intermediate:{min:3,max:6}, Advanced:{min:7,max:13} }
+    };
+    function bookingRushWindow(skill, level) {
+      return bookingRushDays[normalizeMarketplaceSkill(skill)]?.[level] || null;
+    }
+    function rushFeePercent(skill, level, workDays) {
+      const window=bookingRushWindow(skill,level);
+      if(!window||workDays<window.min||workDays>window.max) return null;
+      return 20+5*(window.max-workDays);
+    }
+    function rushFeeFor(budget, skill, level, workDays) {
+      const percent=rushFeePercent(skill,level,workDays);
+      return percent===null?null:Math.round(Number(budget||0)*percent/100);
+    }
+    function workDaysUntil(startDate, deadline) {
+      for(let day=1;day<=31;day+=1) if(addWorkDays(startDate,day)===deadline) return day;
+      return null;
+    }
+    function bookingTotal(booking) {
+      return Number(booking.budget||0)+(booking.rushOrder?Number(booking.rushFee||0):0);
+    }
+    function bookingPriceText(booking) {
+      return booking.rushOrder?`${money(booking.budget)} + ${money(booking.rushFee)} rush fee = ${money(bookingTotal(booking))}`:money(booking.budget);
+    }
+    function rushBadge(booking) {
+      return booking.rushOrder?'<span class="rush-badge">⚡ Rush order</span>':"";
+    }
+    function updateRushOrderUI() {
+      const toggle=document.getElementById("client-booking-rush");
+      const panel=document.getElementById("client-booking-rush-panel");
+      if(!toggle||!panel) return;
+      toggle.setAttribute("aria-pressed",String(clientBookingRush));
+      toggle.textContent=clientBookingRush?"⚡ Rush order added":"⚡ Rush order";
+      panel.hidden=!clientBookingRush;
+      const summary=document.getElementById("client-booking-rush-total");
+      if(!summary) return;
+      const budget=Number(document.getElementById("client-booking-budget")?.value||0);
+      const skill=document.getElementById("client-booking-skill")?.value||"";
+      const date=document.getElementById("client-booking-date")?.value||"";
+      const deadline=document.getElementById("client-booking-deadline")?.value||"";
+      const level=getRosterProfile(clientBookingFreelancerId)?.level;
+      const workDays=date&&deadline?workDaysUntil(date,deadline):null;
+      const percent=level&&workDays?rushFeePercent(skill,level,workDays):null;
+      if(!level) summary.textContent="Choose a freelancer first.";
+      else if(!budget) summary.textContent="Choose a project budget to see the rush fee.";
+      else if(percent===null) summary.textContent="Choose a rush deadline to see the rush fee.";
+      else {
+        const fee=rushFeeFor(budget,skill,level,workDays);
+        summary.textContent=`Rush fee: ${money(fee)} (${percent}% for ${workDays} working day${workDays>1?"s":""}). Total: ${money(budget)} + ${money(fee)} = ${money(budget+fee)}`;
+      }
     }
     function pricingRange(experience) {
       return experience === "Advanced" ? { min:1500, max:3000 } : { min:500, max:1000 };
@@ -2325,7 +2464,7 @@
       );
     }
     function renderPrototypeBookingGig(booking) {
-      return `<article class="freelancer-gig"><div class="gig-top"><div><h3>${escapeHTML(booking.title)}</h3><span class="gig-client">${escapeHTML(booking.skill)} · ${escapeHTML(booking.level)} · Client booking</span></div>${statusPill("pending")}</div><div class="gig-meta"><span>Client: ${escapeHTML(booking.clientName||"Not provided")}</span><span>Business: ${escapeHTML(booking.clientBusiness||"Not provided")}</span></div><p class="gig-description">${escapeHTML(booking.description)}</p><p class="muted-small">${escapeHTML(booking.requirements)}</p><div class="gig-meta"><span>Requested date: ${escapeHTML(booking.date)}</span><span>Deadline: ${escapeHTML(booking.deadline)}</span><span>Project budget: ${money(booking.budget)}</span></div><div class="gig-actions"><button class="button" type="button" data-market-booking-action="accept" data-booking-id="${escapeHTML(booking.id)}">Accept</button><button class="button secondary" type="button" data-market-booking-action="decline" data-booking-id="${escapeHTML(booking.id)}">Decline</button></div></article>`;
+      return `<article class="freelancer-gig"><div class="gig-top"><div><h3>${escapeHTML(booking.title)}</h3><span class="gig-client">${escapeHTML(booking.skill)} · ${escapeHTML(booking.level)} · Client booking</span></div>${statusPill("pending")}</div><div class="gig-meta"><span>Client: ${escapeHTML(booking.clientName||"Not provided")}</span><span>Business: ${escapeHTML(booking.clientBusiness||"Not provided")}</span></div><p class="gig-description">${escapeHTML(booking.description)}</p><p class="muted-small">${escapeHTML(booking.requirements)}</p><div class="gig-meta"><span>Requested date: ${escapeHTML(booking.date)}</span><span>Deadline: ${escapeHTML(booking.deadline)}</span><span>Project budget: ${bookingPriceText(booking)}${rushBadge(booking)}</span></div><div class="gig-actions"><button class="button" type="button" data-market-booking-action="accept" data-booking-id="${escapeHTML(booking.id)}">Accept</button><button class="button secondary" type="button" data-market-booking-action="decline" data-booking-id="${escapeHTML(booking.id)}">Decline</button></div></article>`;
     }
     function renderPrototypeFreelancerRequests() {
       const assigned=prototypeFreelancerRequests();
@@ -2409,7 +2548,7 @@
         return `<article class="freelancer-gig">
           <div class="gig-top"><div><h3>${escapeHTML(booking.title)}</h3><span class="gig-client">${escapeHTML(booking.clientName)} · ${escapeHTML(booking.clientBusiness)} · ${escapeHTML(booking.skill)} · ${escapeHTML(booking.level)}</span></div><span class="status-pill ${statusClass}">${escapeHTML(statusLabel)}</span></div>
           <p class="gig-description">${escapeHTML(booking.description)}</p>
-          <div class="gig-meta"><span>Start: ${escapeHTML(booking.date)}</span><span>Deadline: ${escapeHTML(booking.deadline)}</span><span>Sample budget: ${money(booking.budget)}</span></div>
+          <div class="gig-meta"><span>Start: ${escapeHTML(booking.date)}</span><span>Deadline: ${escapeHTML(booking.deadline)}</span><span>Sample budget: ${bookingPriceText(booking)}${rushBadge(booking)}</span></div>
           ${actions}<div class="gig-actions"><button class="button secondary small-button" type="button" data-open-booking-messages="${escapeHTML(booking.id)}">Open project messages</button></div>
         </article>`;
       };
@@ -2813,6 +2952,7 @@
     let clientBookingDate=dateAfterDays(1);
     let clientBookingSkill=platformSkills[0];
     let clientBookingFreelancerId="";
+    let clientBookingRush=false;
     let clientBrowseSkill="all";
     function workspaceHeading(title,subtitle,action="") {
       return `<div class="workspace-hero"><div><span class="eyebrow">SUGBOSKILLS · WORKSPACE</span><h1>${escapeHTML(title)}</h1><p>${escapeHTML(subtitle)}</p></div>${action}</div>`;
@@ -2871,7 +3011,7 @@
         <p class="workspace-muted">Changing a slot updates the client booking options immediately. A slot with an active booking cannot be reassigned until the booking is cancelled.</p>`;
     }
     function renderAdminBookings() {
-      const rows=marketplaceState.bookings.slice().sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).map((booking)=>`<tr data-admin-booking data-status="${escapeHTML(booking.status)}" data-skill="${escapeHTML(booking.skill)}" data-search="${escapeHTML(`${booking.reference} ${booking.title} ${booking.clientName} ${booking.freelancerName}`.toLowerCase())}"><td>${escapeHTML(booking.reference)}</td><td><strong>${escapeHTML(booking.title)}</strong><br><span class="workspace-muted">${escapeHTML(booking.clientName)} · ${escapeHTML(booking.clientBusiness)}</span></td><td>${escapeHTML(booking.skill)}<br>${escapeHTML(booking.freelancerName)} · ${escapeHTML(booking.level)}</td><td>${escapeHTML(booking.date)}<br><span class="workspace-muted">Due ${escapeHTML(booking.deadline)}</span></td><td>${money(booking.budget)}</td><td>${workspaceStatus(booking.status)}</td><td><button class="workspace-compact-button" type="button" data-admin-action="booking-details" data-id="${escapeHTML(booking.id)}">Details</button> ${booking.status==="Pending"?`<button class="workspace-compact-button" type="button" data-admin-action="confirm-booking" data-id="${escapeHTML(booking.id)}">Confirm</button>`:""} ${booking.status!=="Cancelled"&&booking.status!=="Completed"?`<button class="workspace-compact-button" type="button" data-admin-action="cancel-booking" data-id="${escapeHTML(booking.id)}">Cancel</button>`:""}</td></tr>`).join("");
+      const rows=marketplaceState.bookings.slice().sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).map((booking)=>`<tr data-admin-booking data-status="${escapeHTML(booking.status)}" data-skill="${escapeHTML(booking.skill)}" data-search="${escapeHTML(`${booking.reference} ${booking.title} ${booking.clientName} ${booking.freelancerName}`.toLowerCase())}"><td>${escapeHTML(booking.reference)}</td><td><strong>${escapeHTML(booking.title)}</strong><br><span class="workspace-muted">${escapeHTML(booking.clientName)} · ${escapeHTML(booking.clientBusiness)}</span></td><td>${escapeHTML(booking.skill)}<br>${escapeHTML(booking.freelancerName)} · ${escapeHTML(booking.level)}</td><td>${escapeHTML(booking.date)}<br><span class="workspace-muted">Due ${escapeHTML(booking.deadline)}</span></td><td>${money(bookingTotal(booking))}${rushBadge(booking)}</td><td>${workspaceStatus(booking.status)}</td><td><button class="workspace-compact-button" type="button" data-admin-action="booking-details" data-id="${escapeHTML(booking.id)}">Details</button> ${booking.status==="Pending"?`<button class="workspace-compact-button" type="button" data-admin-action="confirm-booking" data-id="${escapeHTML(booking.id)}">Confirm</button>`:""} ${booking.status!=="Cancelled"&&booking.status!=="Completed"?`<button class="workspace-compact-button" type="button" data-admin-action="cancel-booking" data-id="${escapeHTML(booking.id)}">Cancel</button>`:""}</td></tr>`).join("");
       const skills=platformSkills.map((skill)=>`<option>${escapeHTML(skill)}</option>`).join("");
       return `${workspaceHeading("Booking management","Review selected freelancers, project details, dates, and booking status.")}<div class="workspace-toolbar"><div class="field"><label for="admin-booking-search">Search</label><input id="admin-booking-search" type="search" placeholder="Reference, project, client"></div><div class="field"><label for="admin-booking-skill">Skill</label><select id="admin-booking-skill"><option value="">All skills</option>${skills}</select></div><div class="field"><label for="admin-booking-status">Status</label><select id="admin-booking-status"><option value="">All statuses</option>${["Pending","Confirmed","Completed","Cancelled"].map((status)=>`<option>${status}</option>`).join("")}</select></div></div>${workspaceTable(["Reference","Project / client","Skill / freelancer","Dates","Sample price","Status","Actions"],rows)}`;
     }
@@ -3064,11 +3204,11 @@
           <div class="workspace-section-title"><h2>${escapeHTML(booking.title)}</h2>${workspaceStatus(booking.status)}</div>
           <div class="client-order-meta"><span>${escapeHTML(booking.skill)}</span><span>Freelancer: ${escapeHTML(booking.freelancerName)}</span><span>${escapeHTML(booking.level)}</span></div>
           <div class="client-order-meta"><span>Ref ${escapeHTML(booking.reference)}</span><span>${escapeHTML(booking.date)} to ${escapeHTML(booking.deadline)}</span></div>
-          <p>${escapeHTML(booking.description)}</p><strong class="client-order-budget">Project budget: ${money(booking.budget)}</strong>
+          <p>${escapeHTML(booking.description)}</p><strong class="client-order-budget">Project budget: ${bookingPriceText(booking)}${rushBadge(booking)}</strong>
           ${booking.status==="Cancelled"||booking.status==="Declined"
             ? `<p class="workspace-muted">This request was ${escapeHTML(booking.status.toLowerCase())}.</p>`
             : `${renderOrderTracker(booking)}<div class="client-payment-summary"><strong>Test escrow:</strong> ${escapeHTML(booking.paymentStatus)}. No real money is charged or transferred.</div>
-              ${booking.paymentStatus==="Unpaid"&&booking.status==="Confirmed"?`<div class="workspace-actions"><button class="workspace-compact-button" type="button" data-client-action="fund-test-escrow" data-id="${escapeHTML(booking.id)}">Fund test escrow · ${money(booking.budget)}</button></div>`:""}
+              ${booking.paymentStatus==="Unpaid"&&booking.status==="Confirmed"?`<div class="workspace-actions"><button class="workspace-compact-button" type="button" data-client-action="fund-test-escrow" data-id="${escapeHTML(booking.id)}">Fund test escrow · ${money(bookingTotal(booking))}</button></div>`:""}
               ${booking.paymentStatus==="Held (Test)"&&booking.projectStatus==="Submitted"?`<div class="workspace-actions"><button class="button" type="button" data-client-action="release-test-payment" data-id="${escapeHTML(booking.id)}">Approve delivery &amp; release test payment</button></div>`:""}
               ${booking.paymentStatus==="Released (Test)"?'<p class="project-success">Project successful — your delivery was approved, the test payment was released, and the project was added to the freelancer’s portfolio.</p>'+renderBookingRating(booking,"client"):""}
               <div class="workspace-actions"><button class="workspace-compact-button" type="button" data-client-action="open-messages" data-id="${escapeHTML(booking.id)}">Open project messages</button>
@@ -3091,7 +3231,7 @@
       const options=slots.filter(({profile})=>profile&&profile.status==="Active").map(({profile,booking})=>`<option value="${escapeHTML(profile.id)}" data-level="${escapeHTML(profile.level)}" ${booking?"disabled":""} ${!booking&&profile.id===clientBookingFreelancerId?"selected":""}>${escapeHTML(profile.name)} · ${escapeHTML(profile.level)} · ${booking?"Booked":"Available"}</option>`).join("");
       const deadlineLimit=clientBookingFreelancerId?bookingDeadlineLimit(date,skill,getRosterProfile(clientBookingFreelancerId)?.level):null;
       const hasAvailableSlot=slots.some(({profile,booking})=>profile?.status==="Active"&&!booking);
-      return `${workspaceHeading("Request a freelancer","Choose a service, day, and available freelancer, then share your project brief.")}${prototypeDataNotice()}<article class="workspace-card"><form class="workspace-form" data-client-booking-form><div class="field"><label for="client-booking-name">Your name</label><input id="client-booking-name" name="clientName" value="${escapeHTML(marketplaceClient.name)}" maxlength="80" required></div><div class="field"><label for="client-booking-business">Business / organization</label><input id="client-booking-business" name="business" value="${escapeHTML(marketplaceClient.business)}" maxlength="100" required></div><div class="field"><label for="client-booking-skill">Digital skill</label><select id="client-booking-skill" name="skill">${platformSkills.map((item)=>`<option ${item===skill?"selected":""}>${escapeHTML(item)}</option>`).join("")}</select></div><div class="field"><label for="client-booking-date">Booking date</label><input id="client-booking-date" type="date" name="date" min="${dateAfterDays(0)}" value="${escapeHTML(date)}" required></div><div class="field wide"><span class="workspace-muted">Daily rotation · Team ${defaultTeamForDate(date)===0?"A":"B"} · Only one Advanced and one Intermediate slot per skill</span></div><div class="field"><label for="client-booking-freelancer">Available freelancer</label><select id="client-booking-freelancer" name="freelancerId" required><option value="" ${clientBookingFreelancerId?"":"selected"}>Choose an available freelancer</option>${options||'<option disabled>No active freelancers are scheduled</option>'}</select>${hasAvailableSlot?"":'<small class="workspace-muted">No slots remain for this skill on that date. Choose another date or service.</small>'}</div><div class="field"><label for="client-booking-budget">Project budget (PHP)</label><select id="client-booking-budget" name="budget" required ${clientBookingFreelancerId?"":"disabled"}>${bookingBudgetOptions(skill,getRosterProfile(clientBookingFreelancerId)?.level)}</select><small class="workspace-muted" id="client-booking-budget-hint">${clientBookingFreelancerId?`${escapeHTML(skill)} · ${escapeHTML(getRosterProfile(clientBookingFreelancerId)?.level||"")} rate`:"Prices depend on the skill and the freelancer's level."}</small></div><div class="field"><label for="client-booking-deadline">Preferred deadline</label><select id="client-booking-deadline" name="deadline" required ${deadlineLimit?"":"disabled"}>${bookingDeadlineOptions(date,skill,getRosterProfile(clientBookingFreelancerId)?.level)}</select><small class="workspace-muted" id="client-booking-deadline-hint">${escapeHTML(bookingDeadlineHint(skill,getRosterProfile(clientBookingFreelancerId)?.level))}</small></div><div class="field"><label for="client-booking-title">Project title</label><input id="client-booking-title" name="title" maxlength="100" required></div><div class="field wide"><label for="client-booking-description">Project brief</label><textarea id="client-booking-description" name="description" maxlength="1200" required placeholder="Describe the work and expected deliverables."></textarea></div><div class="field wide"><label for="client-booking-requirements">Requirements</label><textarea id="client-booking-requirements" name="requirements" maxlength="800" required placeholder="Dimensions, formats, references, or other requirements."></textarea></div><div class="field wide"><p class="workspace-muted">Prototype requests are stored in Supabase and visible to anyone switching to the assigned freelancer account. Do not include private or confidential details. The freelancer must accept before work begins; no payment is processed.</p><button class="button" type="submit">Send request</button></div></form></article>`;
+      return `${workspaceHeading("Request a freelancer","Choose a service, day, and available freelancer, then share your project brief.")}${prototypeDataNotice()}<article class="workspace-card"><form class="workspace-form" data-client-booking-form><div class="field"><label for="client-booking-name">Your name</label><input id="client-booking-name" name="clientName" value="${escapeHTML(marketplaceClient.name)}" maxlength="80" required></div><div class="field"><label for="client-booking-business">Business / organization</label><input id="client-booking-business" name="business" value="${escapeHTML(marketplaceClient.business)}" maxlength="100" required></div><div class="field"><label for="client-booking-skill">Digital skill</label><select id="client-booking-skill" name="skill">${platformSkills.map((item)=>`<option ${item===skill?"selected":""}>${escapeHTML(item)}</option>`).join("")}</select></div><div class="field"><label for="client-booking-date">Booking date</label><input id="client-booking-date" type="date" name="date" min="${dateAfterDays(0)}" value="${escapeHTML(date)}" required></div><div class="field wide"><span class="workspace-muted">Daily rotation · Team ${defaultTeamForDate(date)===0?"A":"B"} · Only one Advanced and one Intermediate slot per skill</span></div><div class="field"><label for="client-booking-freelancer">Available freelancer</label><select id="client-booking-freelancer" name="freelancerId" required><option value="" ${clientBookingFreelancerId?"":"selected"}>Choose an available freelancer</option>${options||'<option disabled>No active freelancers are scheduled</option>'}</select>${hasAvailableSlot?"":'<small class="workspace-muted">No slots remain for this skill on that date. Choose another date or service.</small>'}</div><div class="field"><label for="client-booking-budget">Project budget (PHP)</label><select id="client-booking-budget" name="budget" required ${clientBookingFreelancerId?"":"disabled"}>${bookingBudgetOptions(skill,getRosterProfile(clientBookingFreelancerId)?.level)}</select><small class="workspace-muted" id="client-booking-budget-hint">${clientBookingFreelancerId?`${escapeHTML(skill)} · ${escapeHTML(getRosterProfile(clientBookingFreelancerId)?.level||"")} rate`:"Prices depend on the skill and the freelancer's level."}</small></div><div class="field wide"><span class="workspace-muted">Need it faster? Add a rush order to choose an earlier deadline for an extra fee.</span><div><button class="rush-toggle" type="button" id="client-booking-rush" data-client-action="toggle-rush" aria-pressed="${clientBookingRush}" aria-controls="client-booking-rush-panel">${clientBookingRush?"⚡ Rush order added":"⚡ Rush order"}</button></div><div class="rush-fee-panel" id="client-booking-rush-panel" ${clientBookingRush?"":"hidden"}><small class="workspace-muted">Pick a rush deadline in the Preferred deadline list. The fee depends on how soon you need it.</small><small class="rush-total" id="client-booking-rush-total" aria-live="polite"></small></div></div><div class="field"><label for="client-booking-deadline">Preferred deadline</label><select id="client-booking-deadline" name="deadline" required ${deadlineLimit?"":"disabled"}>${bookingDeadlineOptions(date,skill,getRosterProfile(clientBookingFreelancerId)?.level)}</select><small class="workspace-muted" id="client-booking-deadline-hint">${escapeHTML(bookingDeadlineHint(skill,getRosterProfile(clientBookingFreelancerId)?.level))}</small></div><div class="field"><label for="client-booking-title">Project title</label><input id="client-booking-title" name="title" maxlength="100" required></div><div class="field wide"><label for="client-booking-description">Project brief</label><textarea id="client-booking-description" name="description" maxlength="1200" required placeholder="Describe the work and expected deliverables."></textarea></div><div class="field wide"><label for="client-booking-requirements">Requirements</label><textarea id="client-booking-requirements" name="requirements" maxlength="800" required placeholder="Dimensions, formats, references, or other requirements."></textarea></div><div class="field wide"><p class="workspace-muted">Prototype requests are stored in Supabase and visible to anyone switching to the assigned freelancer account. Do not include private or confidential details. The freelancer must accept before work begins; no payment is processed.</p><button class="button" type="submit">Send request</button></div></form></article>`;
     }
     function renderClientOverview() {
       const bookings=marketplaceState.bookings.filter((booking)=>booking.clientId===marketplaceClient.id&&booking.status!=="Cancelled");
@@ -3131,6 +3271,7 @@
         const budgetLabel=container.querySelector('label[for="client-booking-budget"]');
         if(bookingNotice) bookingNotice.textContent="Your request is saved to Supabase under your client account and sent to the selected freelancer. The freelancer must accept before work begins; no payment is processed.";
         if(budgetLabel) budgetLabel.textContent="Project budget (PHP)";
+        updateRushOrderUI();
       }
       const heading=container.querySelector("h1");
       if(heading) document.getElementById("client-dashboard-title").textContent=heading.textContent;
@@ -3158,7 +3299,7 @@
       openWorkspaceDialog(`Assign ${level} freelancer`,`<p>${escapeHTML(skill)} · ${escapeHTML(date)}. Only active freelancers with the matching skill and experience level can be assigned.</p><form class="workspace-form" data-workspace-form="schedule" data-skill="${escapeHTML(skill)}" data-level="${escapeHTML(level)}" data-date="${escapeHTML(date)}"><div class="field wide"><label for="admin-schedule-freelancer">Freelancer</label><select id="admin-schedule-freelancer" name="freelancerId" required>${profiles.map((profile)=>`<option value="${escapeHTML(profile.id)}" ${profile.id===current?.id?"selected":""}>${escapeHTML(profile.name)}</option>`).join("")}</select></div><div class="field wide"><p class="workspace-muted">Booked slots cannot be reassigned. One Advanced and one Intermediate slot remain available for each skill and day.</p><div class="dialog-actions"><button class="workspace-compact-button" type="button" data-workspace-action="close-dialog">Cancel</button><button class="button" type="submit">Save assignment</button></div></div></form>`);
     }
     function openBookingDetails(booking) {
-      openWorkspaceDialog(`Booking ${booking.reference}`,`<div class="workspace-grid"><div><span class="workspace-muted">CLIENT</span><p>${escapeHTML(booking.clientName)} · ${escapeHTML(booking.clientBusiness)}</p></div><div><span class="workspace-muted">FREELANCER</span><p>${escapeHTML(booking.freelancerName)} · ${escapeHTML(booking.level)}</p></div><div><span class="workspace-muted">SKILL / DATE</span><p>${escapeHTML(booking.skill)} · ${escapeHTML(booking.date)}</p></div><div><span class="workspace-muted">DEADLINE / PRICE</span><p>${escapeHTML(booking.deadline)} · ${money(booking.budget)}</p></div></div><h3>${escapeHTML(booking.title)}</h3><p>${escapeHTML(booking.description)}</p><p><strong>Requirements:</strong> ${escapeHTML(booking.requirements)}</p><p>Booking status: ${escapeHTML(booking.status)} · Project status: ${escapeHTML(booking.projectStatus)} · Payment: ${escapeHTML(booking.paymentStatus)} (simulated)</p><div class="dialog-actions"><button class="workspace-compact-button" type="button" data-workspace-action="close-dialog">Close</button></div>`);
+      openWorkspaceDialog(`Booking ${booking.reference}`,`<div class="workspace-grid"><div><span class="workspace-muted">CLIENT</span><p>${escapeHTML(booking.clientName)} · ${escapeHTML(booking.clientBusiness)}</p></div><div><span class="workspace-muted">FREELANCER</span><p>${escapeHTML(booking.freelancerName)} · ${escapeHTML(booking.level)}</p></div><div><span class="workspace-muted">SKILL / DATE</span><p>${escapeHTML(booking.skill)} · ${escapeHTML(booking.date)}</p></div><div><span class="workspace-muted">DEADLINE / PRICE</span><p>${escapeHTML(booking.deadline)} · ${bookingPriceText(booking)}${rushBadge(booking)}</p></div></div><h3>${escapeHTML(booking.title)}</h3><p>${escapeHTML(booking.description)}</p><p><strong>Requirements:</strong> ${escapeHTML(booking.requirements)}</p><p>Booking status: ${escapeHTML(booking.status)} · Project status: ${escapeHTML(booking.projectStatus)} · Payment: ${escapeHTML(booking.paymentStatus)} (simulated)</p><div class="dialog-actions"><button class="workspace-compact-button" type="button" data-workspace-action="close-dialog">Close</button></div>`);
     }
     function filterAdminTable() {
       const query=(document.getElementById("admin-booking-search")?.value||"").trim().toLowerCase();
@@ -3327,7 +3468,7 @@
     async function releasePrototypeBookingPayment(id) {
       const booking=marketplaceState.bookings.find((item)=>item.id===id&&item.clientId===marketplaceClient.id);
       if(!booking||booking.projectStatus!=="Submitted"||booking.paymentStatus!=="Held (Test)") return;
-      if(!window.confirm(`Approve "${booking.title}" and release its test payment of ${money(booking.budget)}? No real funds will move.`)) return;
+      if(!window.confirm(`Approve "${booking.title}" and release its test payment of ${money(bookingTotal(booking))}? No real funds will move.`)) return;
       try {
         const {data,error}=await supabaseClient.rpc("approve_prototype_booking_delivery",{p_booking_id:id});
         if(error) throw error;
@@ -3347,13 +3488,19 @@
       if(conversation) {activeBookingConversationId=conversation.dataset.bookingConversationId;renderClientPage();return;}
       const action=event.target.closest("[data-client-action]");
       if(!action) return;
+      if(action.dataset.clientAction==="toggle-rush") {
+        clientBookingRush=!clientBookingRush;
+        refreshBookingDeadlineField();
+        updateRushOrderUI();
+        return;
+      }
       if(action.dataset.clientAction==="book-skill") {clientBookingSkill=action.dataset.skill;clientBookingFreelancerId="";activeClientPage="book";renderClientPage();return;}
       if(action.dataset.clientAction==="book-freelancer") {startClientBooking(getRosterProfile(action.dataset.id),action.dataset.date);return;}
       if(action.dataset.clientAction==="view-freelancer") {openFreelancerProfile(getRosterProfile(action.dataset.id));return;}
       if(action.dataset.clientAction==="open-messages") {activeBookingConversationId=action.dataset.id;activeClientPage="messages";renderClientPage();return;}
       if(action.dataset.clientAction==="fund-test-escrow") {
         const booking=marketplaceState.bookings.find((item)=>item.id===action.dataset.id&&item.clientId===marketplaceClient.id);
-        if(booking?.status==="Confirmed"&&booking.paymentStatus==="Unpaid"&&window.confirm(`Place ${money(booking.budget)} in test escrow for "${booking.title}"? This is a simulation; no real payment will be charged.`)) void fundPrototypeBookingEscrow(booking.id);
+        if(booking?.status==="Confirmed"&&booking.paymentStatus==="Unpaid"&&window.confirm(`Place ${money(bookingTotal(booking))} in test escrow for "${booking.title}"? This is a simulation; no real payment will be charged.`)) void fundPrototypeBookingEscrow(booking.id);
         return;
       }
       if(action.dataset.clientAction==="release-test-payment") {void releasePrototypeBookingPayment(action.dataset.id);return;}
@@ -3438,11 +3585,14 @@
         const description=String(data.get("description")).trim();
         const requirements=String(data.get("requirements")).trim();
         const budget=Number(data.get("budget"));
-        if(date<dateAfterDays(0)||String(data.get("deadline"))<date||!platformSkills.includes(skill)||!currentProfile||!profile||profile.id!==currentProfile.id||currentProfile.status!=="Active") {showFreelancerToast("Choose a valid date, deadline on or after the booking date, skill, and available freelancer.",true);renderClientPage();return;}
-        if(marketplaceSlotBooking(date,skill,profileId)) {showFreelancerToast("That slot was just booked. Select another date or freelancer.",true);renderClientPage();return;}
+        if(date<dateAfterDays(0)||String(data.get("deadline"))<date||!platformSkills.includes(skill)||!currentProfile||!profile||profile.id!==currentProfile.id||currentProfile.status!=="Active") {showFreelancerToast("Choose a valid date, deadline on or after the booking date, skill, and available freelancer.",true);renderInBackground(renderClientPage);return;}
+        if(marketplaceSlotBooking(date,skill,profileId)) {showFreelancerToast("That slot was just booked. Select another date or freelancer.",true);renderInBackground(renderClientPage,bookingSlotFieldIds);return;}
         const deadlineLimit=bookingDeadlineLimit(date,skill,currentProfile.level);
-        if(!deadlineLimit||String(data.get("deadline"))>deadlineLimit.max) {showFreelancerToast(deadlineLimit?`Choose a deadline on or before ${deadlineLimit.max} (up to ${deadlineLimit.workDays} working days).`:"No working-day limit is set for this skill and level.",true);return;}
+        const allowedDeadlines=bookingDeadlineDays(skill,currentProfile.level,clientBookingRush).map((day)=>addWorkDays(date,day));
+        if(!deadlineLimit||!allowedDeadlines.includes(String(data.get("deadline")))) {showFreelancerToast(!deadlineLimit?"No working-day limit is set for this skill and level.":clientBookingRush?`Rush orders need a deadline earlier than the standard ${deadlineLimit.workDays} working days.`:`Standard orders use the ${deadlineLimit.workDays}-working-day deadline. Add a rush order to choose an earlier date.`,true);return;}
         const range=bookingPriceRange(skill,currentProfile.level);
+        const rushFee=clientBookingRush?rushFeeFor(budget,skill,currentProfile.level,workDaysUntil(date,String(data.get("deadline")))):0;
+        if(rushFee===null) {showFreelancerToast("Choose a valid rush deadline.",true);return;}
         if(!range||!Number.isInteger(budget)||budget<range.min||budget>range.max||!title||!description||!requirements) {showFreelancerToast(range?`Enter all required details and choose a budget from ${money(range.min)} to ${money(range.max)}.`:"No price range is set for this skill and level.",true);return;}
         const clientName=String(data.get("clientName")).trim();
         const business=String(data.get("business")).trim();
@@ -3455,7 +3605,8 @@
           const {error}=await supabaseClient.from("prototype_bookings").insert({
             client_id:currentAuthProfile.id,client_name:clientName,client_business:business,
             freelancer_id:currentProfile.id,title,description,requirements,skill,
-            level:currentProfile.level,booking_date:date,deadline:String(data.get("deadline")),budget
+            level:currentProfile.level,booking_date:date,deadline:String(data.get("deadline")),budget,
+            rush_order:clientBookingRush,rush_fee:rushFee
           });
           if(error) {
             if(error.code==="23505") throw new Error("That freelancer's slot was just requested. Choose another available date.");
@@ -3464,6 +3615,7 @@
           Object.assign(marketplaceClient,{name:clientName,business});
           await refreshPrototypeMarketplaceData();
           activeClientPage="bookings";
+          clientBookingRush=false;
           renderClientPage();
           showFreelancerToast("Your request was saved. The freelancer can accept or decline it.");
         } catch(error) {
@@ -3510,9 +3662,9 @@
     document.getElementById("workspace-dialog").addEventListener("submit",handleWorkspaceSubmit);
     document.getElementById("client-page-content").addEventListener("submit",handleClientSubmit);
     document.getElementById("client-page-content").addEventListener("change",(event)=>{
-      if(event.target.matches("#client-booking-skill")) {clientBookingSkill=event.target.value;clientBookingFreelancerId="";renderClientPage();}
+      if(event.target.matches("#client-booking-skill")) {clientBookingSkill=event.target.value;clientBookingFreelancerId="";renderInBackground(renderClientPage,bookingSlotFieldIds);}
       if(event.target.matches("#client-browse-skill")) {clientBrowseSkill=event.target.value;renderClientPage();}
-      if(event.target.matches("#client-booking-date")) {clientBookingDate=event.target.value;clientBookingFreelancerId="";renderClientPage();}
+      if(event.target.matches("#client-booking-date")) {clientBookingDate=event.target.value;clientBookingFreelancerId="";renderInBackground(renderClientPage,bookingSlotFieldIds);}
       if(event.target.matches("#client-booking-freelancer")) {
         clientBookingFreelancerId=event.target.value;
         const profile=getRosterProfile(event.target.value);
@@ -3523,17 +3675,11 @@
           budget.disabled=!profile;
           const hint=document.getElementById("client-booking-budget-hint");
           if(hint) hint.textContent=profile?`${skill} · ${profile.level} rate`:"Prices depend on the skill and the freelancer's level.";
-          const deadline=document.getElementById("client-booking-deadline");
-          const bookingDate=document.getElementById("client-booking-date")?.value||"";
-          const limit=profile?bookingDeadlineLimit(bookingDate,skill,profile.level):null;
-          if(deadline) {
-            deadline.innerHTML=bookingDeadlineOptions(bookingDate,skill,profile?.level);
-            deadline.disabled=!limit;
-          }
-          const deadlineHint=document.getElementById("client-booking-deadline-hint");
-          if(deadlineHint) deadlineHint.textContent=bookingDeadlineHint(skill,profile?.level);
+          refreshBookingDeadlineField();
+          updateRushOrderUI();
         }
       }
+      if(event.target.matches("#client-booking-budget,#client-booking-deadline")) updateRushOrderUI();
     });
     document.getElementById("admin-page-content").addEventListener("input",(event)=>{
       if(event.target.matches("#admin-booking-search,#admin-booking-skill,#admin-booking-status")) filterAdminTable();
@@ -3561,16 +3707,18 @@
     window.addEventListener("storage",(event)=>{
       if(event.key!==marketplaceStorageKey) return;
       marketplaceState=loadMarketplaceState();syncFreelancerAccounts();
-      if(document.getElementById("admin-dashboard").classList.contains("active")) renderAdminPage();
-      if(document.getElementById("client-dashboard").classList.contains("active")) renderClientPage();
-      if(document.getElementById("dashboard").classList.contains("active")) renderFreelancerPage();
+      if(document.getElementById("admin-dashboard").classList.contains("active")) renderInBackground(renderAdminPage);
+      if(document.getElementById("client-dashboard").classList.contains("active")) renderInBackground(renderClientPage);
+      if(document.getElementById("dashboard").classList.contains("active")) renderInBackground(renderFreelancerPage);
     });
     window.addEventListener("hashchange",()=>{
       renderRoute();
       renderWorkspace();
       refreshPrototypeMarketplaceData().then(()=>{
-        renderWorkspace();
-        if(window.location.hash.startsWith("#/dashboard/freelancer")) renderFreelancerPage();
+        renderInBackground(()=>{
+          renderWorkspace();
+          if(window.location.hash.startsWith("#/dashboard/freelancer")) renderFreelancerPage();
+        });
       }).catch((error)=>{
         console.error("Could not refresh the prototype marketplace.",error);
         prototypeDataError=`Prototype database is unavailable: ${error.message}`;
@@ -3591,9 +3739,9 @@
       if(!isClient&&!isFreelancer&&!isAdmin) return;
       try {
         await refreshPrototypeMarketplaceData();
-        if(isClient) renderClientPage();
-        else if(isFreelancer) renderFreelancerPage();
-        else renderAdminPage();
+        if(isClient) renderInBackground(renderClientPage);
+        else if(isFreelancer) renderInBackground(renderFreelancerPage);
+        else renderInBackground(renderAdminPage);
       } catch(error) {
         console.error("Could not refresh shared bookings.",error);
         showFreelancerToast(`Booking updates could not be refreshed: ${error.message}`,true);
