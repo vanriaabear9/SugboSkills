@@ -2930,6 +2930,9 @@
     document.addEventListener("submit", async (event) => {
       const form=event.target;
       if (!form.matches("form")) return;
+      // Client dashboard forms are handled by handleClientSubmit; handling them
+      // here too sent every client message (and rating) twice.
+      if (form.closest("#client-page-content")) return;
       event.preventDefault();
       const data=new FormData(form);
       if (form.matches("[data-application-form]")) {
@@ -4005,6 +4008,31 @@
       const button=event.target.closest("[data-open-attachment]");
       if(button) {event.preventDefault();void openBookingAttachment(button.dataset.openAttachment);}
     });
+    // Email links (password reset, invite) land with auth details in the URL.
+    // A used or expired link carries an error instead of a session: show the
+    // client the reset form with an explanation rather than the homepage.
+    function handleAuthLinkResult() {
+      const hashParams = new URLSearchParams(window.location.hash.replace(/^#\/?/, ""));
+      const queryParams = new URLSearchParams(window.location.search);
+      const read = (key) => hashParams.get(key) || queryParams.get(key) || "";
+      if (read("type") === "recovery" || queryParams.get("reset") === "1") passwordRecoveryMode = true;
+      const errorCode = read("error_code") || read("error");
+      if (!errorCode) return false;
+      const cleanUrl = new URL(window.location.href);
+      ["error","error_code","error_description","reset","setup"].forEach((key) => cleanUrl.searchParams.delete(key));
+      cleanUrl.hash = "/login";
+      window.history.replaceState(null, "", `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`);
+      passwordRecoveryMode = false;
+      activeLoginRole = "client";
+      clientAuthMode = "forgot";
+      updateAuthPanels();
+      const expired = errorCode === "otp_expired" || /expired|invalid/i.test(read("error_description"));
+      setAuthMessage("auth-message", expired
+        ? "This link has expired or was already used. Each reset link works once and expires after a while. Enter your email to get a new one."
+        : "That link couldn't be used. Enter your email to get a new reset link.", true);
+      return true;
+    }
+    handleAuthLinkResult();
     renderFreelancers();
     renderPackages();
     renderDashboard();
